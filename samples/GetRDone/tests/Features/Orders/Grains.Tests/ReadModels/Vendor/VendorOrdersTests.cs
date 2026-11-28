@@ -1,83 +1,101 @@
 using System.Security.Claims;
 
 using Continuum.CSharpFunctionalExtensions;
-using Continuum.Orleans.Streams;
 using Continuum.Orleans.Tenancy;
-using Continuum.Streaming;
-using Continuum.Streaming.Orleans;
-using Continuum.Streaming.Orleans.TestHarness;
 
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
-using GetRDone.Orders.Grains.ReadModels;
 using GetRDone.Orders.Grains.Tests.Data;
+using GetRDone.Orders.Projections.RavenDB;
+using GetRDone.Orders.Projections.RavenDB.VendorDashboard;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
-
-using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.StartOrderDraftTestData;
 
 namespace GetRDone.Orders.Grains.Tests.ReadModels.Vendor;
 
 /// <summary>
-///     Tests for the vendor dashboard's Orders projection. There is one projection per tenant, so the tests of this class
-///     share the test tenant's, and each checks only the new orders it projects. The grain is <c>[Authorize]</c>d and
-///     <c>Given</c> calls <c>OnNextBatchAsync</c> directly, so tests sign in first.
+///     Tests for the vendor dashboard's Orders list: <c>Given</c> projects the events into the test RavenDB database with
+///     <see cref="VendorDashboardProjection"/>, as the Subscriptions Worker does, and waits for the indexes; the tests then
+///     query <see cref="IVendorOrdersGrain"/>. The database is shared, so each test checks only the orders it projects.
 /// </summary>
-public sealed class VendorOrdersTests
-    : ProjectionGrainTestHarness<IVendorOrdersGrain, VendorOrdersGrain, VendorOrdersState>,
-      IClassFixture<OrdersCluster>
+public sealed class VendorOrdersTests(OrdersCluster fixture) : IClassFixture<OrdersCluster>, IAsyncLifetime
 {
-    private static readonly string TenantGrainKey = TenantKey.Create(TestData.TenantId, ReadModelGrainFactoryExtensions.DefaultKey);
+    private const string PropertyAddress = "48 Birch Hollow Rd, Asheville, NC 28803";
 
-    public VendorOrdersTests(OrdersCluster fixture) : base(fixture.Cluster, TenantGrainKey) { }
+    private static long _position;
+
+    private VendorDashboardProjection _projection = null!;
+
+    private IVendorOrdersGrain Grain => fixture.Cluster.Client.GetVendorOrdersGrain(TestData.TenantId);
+
+    public async ValueTask InitializeAsync() => _projection = new VendorDashboardProjection(await RavenDBTestServer.GetStoreAsync());
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task VendorAssigned_PutsTheOrderOnTheListWithItsVendor()
     {
         var orderId = NewOrderId();
-        GivenSignedIn(RequestedByUsers.VendorUser1);
-
         await Given(
         [
             .. Submitted(orderId),
             AssignOrderNumberTestData.Assigned(Command1, orderId, 610_960, TestData.At.AddMinutes(2)),
             VendorAssignmentTestData.Assigned1(orderId, 610_960, TestData.At.AddMinutes(3))
         ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
 
-        Then(state =>
-        {
-            Assert.Equal(
-                new VendorOrderEntry(orderId, 610_960, TestData.RidgeAppraisalGroupVendorId, "48 Birch Hollow Rd, Asheville, NC 28803",
-                    TestData.UniformResidentialAppraisal.FormTypeName, VendorOrderStatus.Assigned, VendorAssignmentTestData.VendorDueDate),
-                state.Orders[orderId]);
-            Assert.False(state.Drafts.ContainsKey(orderId));
-        });
+        Assert.Equal(
+            new VendorOrder(orderId, 610_960, PropertyAddress, TestData.UniformResidentialAppraisal.FormTypeName,
+                VendorOrderStatus.Assigned, VendorAssignmentTestData.VendorDueDate),
+            await ListedAsync(orderId));
+    }
+
+    [Fact]
+    public async Task OrderSubmitted_IsNotOnTheListUntilItIsAssignedToAVendor()
+    {
+        var orderId = NewOrderId();
+        await Given([.. Submitted(orderId), AssignOrderNumberTestData.Assigned(Command1, orderId, 610_962, TestData.At.AddMinutes(2))]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
+
+        Assert.Null(await ListedAsync(orderId));
     }
 
     [Fact]
     public async Task OrderNumberAssigned_AfterTheVendorIsAssigned_GivesTheOrderItsNumber()
     {
         var orderId = NewOrderId();
-        GivenSignedIn(RequestedByUsers.VendorUser1);
-
         await Given(
         [
             .. Submitted(orderId),
             VendorAssignmentTestData.Assigned1(orderId, occurredAt: TestData.At.AddMinutes(2)),
             AssignOrderNumberTestData.Assigned(Command1, orderId, 610_961, TestData.At.AddMinutes(3))
         ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
 
-        Then(state => Assert.Equal(610_961, state.Orders[orderId].OrderNumber));
+        Assert.Equal(610_961, (await ListedAsync(orderId))?.OrderNumber);
+    }
+
+    [Fact]
+    public async Task VendorAssigned_Again_KeepsTheFirstVendorAndDueDate()
+    {
+        var orderId = NewOrderId();
+        await Given(
+        [
+            .. Submitted(orderId),
+            Assigned(orderId, TestData.RidgeAppraisalGroupVendorId, new DateOnly(2099, 12, 10)),
+            Assigned(orderId, TestData.CedarPointAppraisalsVendorId, new DateOnly(2099, 12, 20))
+        ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
+
+        Assert.Equal(new DateOnly(2099, 12, 10), (await ListedAsync(orderId))?.VendorDueDate);
     }
 
     [Fact]
     public async Task VendorsWork_MovesTheOrderThroughItsStatuses()
     {
         var (scheduledOrder, completedOrder, deliveredOrder) = (NewOrderId(), NewOrderId(), NewOrderId());
-        GivenSignedIn(RequestedByUsers.VendorUser1);
-
         await Given(
         [
             .. Submitted(scheduledOrder),
@@ -93,20 +111,35 @@ public sealed class VendorOrdersTests
             InspectionTestData.Completed1(deliveredOrder, TestData.At.AddMinutes(4)),
             InspectionTestData.Delivered1(deliveredOrder, occurredAt: TestData.At.AddMinutes(5))
         ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
 
-        Then(state =>
-        {
-            Assert.Equal(VendorOrderStatus.InspectionScheduled, state.Orders[scheduledOrder].Status);
-            Assert.Equal(VendorOrderStatus.InspectionCompleted, state.Orders[completedOrder].Status);
-            Assert.Equal(VendorOrderStatus.ReportDelivered, state.Orders[deliveredOrder].Status);
-        });
+        Assert.Equal(VendorOrderStatus.InspectionScheduled, (await ListedAsync(scheduledOrder))?.Status);
+        Assert.Equal(VendorOrderStatus.InspectionCompleted, (await ListedAsync(completedOrder))?.Status);
+        Assert.Equal(VendorOrderStatus.ReportDelivered, (await ListedAsync(deliveredOrder))?.Status);
+    }
+
+    [Fact]
+    public async Task OrderShipped_KeepsTheOrderOnTheListAsDelivered()
+    {
+        var orderId = NewOrderId();
+        await Given(
+        [
+            .. Submitted(orderId),
+            VendorAssignmentTestData.Assigned1(orderId, occurredAt: TestData.At.AddMinutes(2)),
+            InspectionTestData.Scheduled1(orderId, TestData.At.AddMinutes(3)),
+            InspectionTestData.Completed1(orderId, TestData.At.AddMinutes(4)),
+            InspectionTestData.Delivered1(orderId, occurredAt: TestData.At.AddMinutes(5)),
+            ShippingTestData.Shipped1(orderId, occurredAt: TestData.At.AddMinutes(6))
+        ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
+
+        Assert.Equal(VendorOrderStatus.ReportDelivered, (await ListedAsync(orderId))?.Status);
     }
 
     [Fact]
     public async Task Orders_ListOnlyTheSignedInUsersVendorsOrdersDueFirstFirst()
     {
         var (laterOrder, soonerOrder, otherVendorOrder) = (NewOrderId(), NewOrderId(), NewOrderId());
-        GivenSignedIn(RequestedByUsers.VendorUser1);
         await Given(
         [
             .. Submitted(laterOrder),
@@ -116,23 +149,44 @@ public sealed class VendorOrdersTests
             .. Submitted(otherVendorOrder),
             Assigned(otherVendorOrder, TestData.CedarPointAppraisalsVendorId, new DateOnly(2099, 12, 1))
         ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
 
-        await When(() => Grain.GetOrdersAsync(0, int.MaxValue));
+        var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 
-        Then<VendorOrdersPage>(page => Assert.Equal(
+        Assert.Equal(
         [
-            new VendorOrder(soonerOrder, null, "48 Birch Hollow Rd, Asheville, NC 28803",
-                TestData.UniformResidentialAppraisal.FormTypeName, VendorOrderStatus.Assigned, new DateOnly(2099, 12, 10)),
-            new VendorOrder(laterOrder, null, "48 Birch Hollow Rd, Asheville, NC 28803",
-                TestData.UniformResidentialAppraisal.FormTypeName, VendorOrderStatus.Assigned, new DateOnly(2099, 12, 20))
-        ], page.Orders.Where(order => order.OrderId == laterOrder || order.OrderId == soonerOrder || order.OrderId == otherVendorOrder)));
+            new VendorOrder(soonerOrder, null, PropertyAddress, TestData.UniformResidentialAppraisal.FormTypeName,
+                VendorOrderStatus.Assigned, new DateOnly(2099, 12, 10)),
+            new VendorOrder(laterOrder, null, PropertyAddress, TestData.UniformResidentialAppraisal.FormTypeName,
+                VendorOrderStatus.Assigned, new DateOnly(2099, 12, 20))
+        ], page.Orders.Where(order => order.OrderId == laterOrder || order.OrderId == soonerOrder || order.OrderId == otherVendorOrder));
+    }
+
+    [Fact]
+    public async Task Orders_DueTheSameDay_ListTheOrdersWithANumberFirst()
+    {
+        var (notNumbered, numbered) = (NewOrderId(), NewOrderId());
+        await Given(
+        [
+            .. Submitted(notNumbered),
+            Assigned(notNumbered, TestData.RidgeAppraisalGroupVendorId, new DateOnly(2099, 11, 10)),
+            .. Submitted(numbered),
+            AssignOrderNumberTestData.Assigned(Command1, numbered, 610_963, TestData.At.AddMinutes(2)),
+            Assigned(numbered, TestData.RidgeAppraisalGroupVendorId, new DateOnly(2099, 11, 10))
+        ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
+
+        var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
+
+        Assert.Equal(
+            [numbered, notNumbered],
+            page.Orders.Select(order => order.OrderId).Where(orderId => orderId == numbered || orderId == notNumbered));
     }
 
     [Fact]
     public async Task Orders_ShowAnotherVendorsUsersOnlyItsOrders()
     {
         var (ridgeOrder, cedarPointOrder) = (NewOrderId(), NewOrderId());
-        GivenSignedIn(RequestedByUsers.OtherVendorUser1);
         await Given(
         [
             .. Submitted(ridgeOrder),
@@ -140,21 +194,18 @@ public sealed class VendorOrdersTests
             .. Submitted(cedarPointOrder),
             Assigned(cedarPointOrder, TestData.CedarPointAppraisalsVendorId, new DateOnly(2099, 12, 10))
         ]);
+        GivenSignedIn(RequestedByUsers.OtherVendorUser1);
 
-        await When(() => Grain.GetOrdersAsync(0, int.MaxValue));
+        var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 
-        Then<VendorOrdersPage>(page =>
-        {
-            Assert.Contains(page.Orders, order => order.OrderId == cedarPointOrder);
-            Assert.DoesNotContain(page.Orders, order => order.OrderId == ridgeOrder);
-        });
+        Assert.Contains(page.Orders, order => order.OrderId == cedarPointOrder);
+        Assert.DoesNotContain(page.Orders, order => order.OrderId == ridgeOrder);
     }
 
     [Fact]
     public async Task Orders_ArePaged()
     {
         var (order1, order2) = (NewOrderId(), NewOrderId());
-        GivenSignedIn(RequestedByUsers.VendorUser1);
         await Given(
         [
             .. Submitted(order1),
@@ -162,15 +213,24 @@ public sealed class VendorOrdersTests
             .. Submitted(order2),
             VendorAssignmentTestData.Assigned1(order2, occurredAt: TestData.At.AddMinutes(2))
         ]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
         var all = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 
-        await When(() => Grain.GetOrdersAsync(1, 1));
+        var page = (await Grain.GetOrdersAsync(1, 1)).Value;
 
-        Then<VendorOrdersPage>(page =>
-        {
-            Assert.Equal(all.Orders[1], Assert.Single(page.Orders));
-            Assert.Equal(all.TotalCount, page.TotalCount);
-        });
+        Assert.Equal(all.Orders[1], Assert.Single(page.Orders));
+        Assert.Equal(all.TotalCount, page.TotalCount);
+        Assert.Equal(all.Orders.Length, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task Orders_OfOtherTenants_AreNotListed()
+    {
+        var otherTenantsOrder = TenantKey.Create(TestData.OtherTenantId, Guid.NewGuid().ToString());
+        await Given([.. Submitted(otherTenantsOrder), VendorAssignmentTestData.Assigned1(otherTenantsOrder, occurredAt: TestData.At.AddMinutes(2))]);
+        GivenSignedIn(RequestedByUsers.VendorUser1);
+
+        Assert.Null(await ListedAsync(otherTenantsOrder));
     }
 
     [Theory]
@@ -180,9 +240,9 @@ public sealed class VendorOrdersTests
     {
         GivenSignedIn(userName == nameof(RequestedByUsers.Director1) ? RequestedByUsers.Director1 : RequestedByUsers.ClientUser1);
 
-        await When(() => Grain.GetOrdersAsync(0, 10));
+        var result = await Grain.GetOrdersAsync(0, 10);
 
-        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+        Assert.Equal(ErrorCodes.PermissionDenied, Assert.IsType<RequestError>(result.Error).Code);
     }
 
     [Theory]
@@ -192,37 +252,22 @@ public sealed class VendorOrdersTests
     {
         GivenSignedIn(RequestedByUsers.VendorUser1);
 
-        await When(() => Grain.GetOrdersAsync(skip, take));
+        var result = await Grain.GetOrdersAsync(skip, take);
 
-        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.InvalidArgument, error.Code));
+        Assert.Equal(ErrorCodes.InvalidArgument, Assert.IsType<RequestError>(result.Error).Code);
     }
 
-    /// <summary>
-    ///     Checks the stream wiring the harness bypasses: events produced on the tenant's orders stream, as the stream provider
-    ///     does for the stream target the order grain names, reach the tenant's projection through its implicit subscription.
-    ///     Events are published signed out, as the stream provider delivers them with no signed-in user, to check that
-    ///     delivery isn't blocked by the grain's <c>[Authorize]</c>.
-    /// </summary>
-    [Fact]
-    public async Task Orders_AreProjectedFromTheTenantsOrdersStream()
+    /// <summary>Projects <paramref name="events"/> as the next batch of the test subscription and waits for the indexes.</summary>
+    private async Task Given(params object[] events)
     {
-        var orderId = NewOrderId();
-        RequestContext.Clear();
-        var stream = Cluster.Client.GetStreamProvider(OrderProjections.ProviderName)
-            .GetStream<IStreamedEvent<object>>(StreamId.Create(OrderProjections.TenantOrdersNamespace, TenantGrainKey));
-
-        var started = DraftStarted(Command1, orderId, RequestedByUsers.ClientUser1, TestData.At);
-        var assigned = VendorAssignmentTestData.Assigned1(orderId, occurredAt: TestData.At.AddMinutes(1));
-        await stream.OnNextAsync(OnOrderStream(orderId, "Orders.OrderDraftStarted.V1", 0, started, started.OccurredAt));
-        await stream.OnNextAsync(OnOrderStream(orderId, "Orders.VendorAssigned.V1", 1, assigned, assigned.OccurredAt));
-
-        GivenSignedIn(RequestedByUsers.VendorUser1);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!(await Grain.GetOrdersAsync(0, int.MaxValue)).Value.Orders.Any(order => order.OrderId == orderId))
-        {
-            await Task.Delay(50, timeout.Token);
-        }
+        await _projection.ProjectAsync(nameof(VendorOrdersTests), "0",
+            events.Select(evt => new ProjectedEvent((ulong)Interlocked.Increment(ref _position), evt)).ToArray());
+        await RavenDBTestServer.WaitForIndexesAsync();
     }
+
+    /// <summary>The order as the signed-in vendor user's list shows it, or null when it isn't on the list.</summary>
+    private async Task<VendorOrder?> ListedAsync(string orderId)
+        => (await Grain.GetOrdersAsync(0, int.MaxValue)).Value.Orders.SingleOrDefault(order => order.OrderId == orderId);
 
     private static string NewOrderId() => TenantKey.Create(TestData.TenantId, Guid.NewGuid().ToString());
 
@@ -251,21 +296,6 @@ public sealed class VendorOrdersTests
             InitiatedBy = assigned.InitiatedBy,
             OccurredAt = assigned.OccurredAt
         };
-    }
-
-    /// <summary>An order event as the stream provider delivers it, read from the order's stream at <paramref name="revision"/>.</summary>
-    private static StreamedEvent<object> OnOrderStream(
-        string orderId, string eventType, ulong revision, object evt, DateTimeOffset occurredAt)
-    {
-        TenantKey.Split(orderId, out var tenantId, out var key);
-        return new StreamedEvent<object>(
-            Guid.NewGuid(),
-            eventType,
-            new StreamName($"order-{orderId}", "order", tenantId, key),
-            revision,
-            new StreamedEventCursor("kurrentdb", "order", orderId, NextPosition(), 0),
-            occurredAt.UtcDateTime,
-            evt);
     }
 
     /// <summary>Signs in <paramref name="user"/> for the rest of the test; Orleans Identity reads the user from the request context.</summary>

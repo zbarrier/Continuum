@@ -10,6 +10,7 @@ using Continuum.TypeMapping;
 using GetRDone.Orders.Automations.IssueOrderNumbers;
 using GetRDone.Orders.Projections.RavenDB;
 using GetRDone.Orders.Projections.RavenDB.StaffDashboard;
+using GetRDone.Orders.Projections.RavenDB.VendorDashboard;
 using GetRDone.Subscriptions.Worker.Orders;
 
 using Raven.Client.Documents;
@@ -50,6 +51,8 @@ builder.Services.AddKeyedSingleton<ICheckpointStore<ulong>>(RavenDBReadModelsCon
     (services, _) => new RavenDBCheckpointStore(services.GetRequiredService<IDocumentStore>()));
 builder.Services.AddSingleton<StaffDashboardProjection>();
 AddSubscription(StaffDashboardProjectionSubscription.Info, RavenDBReadModelsConnectionName);
+builder.Services.AddSingleton<VendorDashboardProjection>();
+AddSubscription(VendorDashboardProjectionSubscription.Info, RavenDBReadModelsConnectionName);
 
 var app = builder.Build();
 

@@ -2,7 +2,6 @@ using Continuum.CSharpFunctionalExtensions;
 using Continuum.CSharpFunctionalExtensions.Orleans;
 using Continuum.Domain.Orleans;
 using Continuum.Orleans.Events;
-using Continuum.Orleans.Tenancy;
 using Continuum.Streaming;
 
 using GetRDone.Orders.Abstractions.OrderAggregate;
@@ -45,26 +44,16 @@ public sealed partial class OrderGrain
     }
 
     /// <summary>
-    ///     Sends every order event to the stream of the user who started the order and to its tenant's orders stream as well,
-    ///     so the client user's read models (such as <see cref="ClientOrderDraftsGrain"/> and <see cref="ClientOrdersGrain"/>)
-    ///     see all of that user's orders on one stream, and the tenant's read models all of the tenant's orders.
+    ///     Sends every order event to the stream of the user who started the order as well, so the client user's read models
+    ///     (such as <see cref="ClientOrderDraftsGrain"/> and <see cref="ClientOrdersGrain"/>) see all of that user's orders on
+    ///     one stream.
     /// </summary>
     protected override IReadOnlyList<StreamTarget> GetStreamTargets(object @event)
     {
-        TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
         // The draft started event is what records the starter, so it is not in the state yet while it is appended.
         var startedBy = @event is OrderDraftStarted started ? started.InitiatedBy : State.StartedBy;
 
-        List<StreamTarget> targets = [];
-        if (startedBy is not null)
-        {
-            targets.Add(StreamTarget.Transaction(OrderProjections.ClientUserOrdersStreamTarget(startedBy)));
-        }
-        if (tenantId is not null)
-        {
-            targets.Add(StreamTarget.Transaction(OrderProjections.TenantOrdersStreamTarget(tenantId)));
-        }
-        return targets;
+        return startedBy is null ? [] : [StreamTarget.Transaction(OrderProjections.ClientUserOrdersStreamTarget(startedBy))];
     }
 
     /// <summary>Attaches to the subscription the runtime created for the order's reactions.</summary>
