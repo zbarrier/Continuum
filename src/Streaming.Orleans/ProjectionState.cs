@@ -1,4 +1,7 @@
+using System.ComponentModel;
 using System.Numerics;
+using System.Runtime.Serialization;
+using System.Text.Json.Serialization;
 
 namespace Continuum.Streaming.Orleans;
 
@@ -85,6 +88,10 @@ public interface IProjectionState<TContext> : IProjectionState
 ///     occurred, so a replay can project a different result. For a repeatable projection, have the event carry the
 ///     ID and version of anything it needs to look up.
 /// </para>
+/// <para>
+///     The state can be stored by the Orleans serializer and by JSON serializers such as Newtonsoft.Json (used by
+///     RavenDB) and System.Text.Json. Derived states must keep their own data in public properties for JSON storage.
+/// </para>
 /// </remarks>
 /// <typeparam name="TState">The concrete state type.</typeparam>
 /// <typeparam name="TContext">The dependencies supplied by the grain.</typeparam>
@@ -95,13 +102,33 @@ public abstract class ProjectionState<TState, TContext> : IProjectionState<TCont
 {
     /// <inheritdoc/>
     [Id(0)]
-    public ProjectionWatermarks Watermarks { get; } = new();
+    public ProjectionWatermarks Watermarks { get; init; } = new();
 
-    [Id(1)]
+    [NonSerialized]
     private readonly List<StreamSubscriptionSource> _subscriptions = [];
 
     /// <inheritdoc/>
+    [JsonIgnore, IgnoreDataMember]
     public IReadOnlyCollection<StreamSubscriptionSource> Subscriptions => _subscriptions;
+
+    /// <summary>
+    /// The streams subscribed to at runtime, in the form they are stored in. For serializers only.
+    /// </summary>
+    /// <remarks>
+    /// Getting builds a new array; setting replaces every recorded stream. Use <see cref="Subscriptions"/>,
+    /// <see cref="AddSubscription"/> and <see cref="RemoveSubscription"/> instead.
+    /// </remarks>
+    [Id(1), EditorBrowsable(EditorBrowsableState.Never)]
+    public StoredStreamSubscription[] StoredSubscriptions
+    {
+        get => [.. _subscriptions.Select(StoredStreamSubscription.From)];
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _subscriptions.Clear();
+            _subscriptions.AddRange(value.Select(stored => stored.ToSource()));
+        }
+    }
 
     /// <inheritdoc/>
     public bool AddSubscription(StreamSubscriptionSource source)

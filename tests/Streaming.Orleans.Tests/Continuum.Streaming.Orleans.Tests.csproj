@@ -15,6 +15,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.14" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Xunit.DependencyInjection" Version="12.0.1" />
     <PackageReference Include="Xunit.DependencyInjection.Logging" Version="12.0.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
