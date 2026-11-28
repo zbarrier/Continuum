@@ -32,7 +32,7 @@ public sealed class InProgressOrdersGrain(
     public async Task<Result<InProgressOrdersPage>> GetOrdersAsync(int skip, int take)
     {
         return await this.EnsureStaff()
-            .Bind(() => StaffReadModels.EnsureValidPage(skip, take))
+            .Bind(() => ReadModelPages.EnsureValidPage(skip, take))
             .BindTry(async () =>
             {
                 TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);

@@ -17,7 +17,7 @@ using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.VendorAssignmentTestData;
 
-namespace GetRDone.Orders.Grains.Tests.ReadModels;
+namespace GetRDone.Orders.Grains.Tests.ReadModels.Vendor;
 
 /// <summary>
 ///     Tests for the vendor order page's VendorOrderDetails projection. Each test projects a new order, so it starts with

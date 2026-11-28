@@ -18,7 +18,7 @@ using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.StartOrderDraftTestData;
 
-namespace GetRDone.Orders.Grains.Tests.ReadModels;
+namespace GetRDone.Orders.Grains.Tests.ReadModels.Vendor;
 
 /// <summary>
 ///     Tests for the vendor dashboard's Orders projection. There is one projection per tenant, so the tests of this class

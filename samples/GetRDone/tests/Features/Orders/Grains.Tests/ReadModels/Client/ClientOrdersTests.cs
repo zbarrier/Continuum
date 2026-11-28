@@ -18,7 +18,7 @@ using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.StartOrderDraftTestData;
 
-namespace GetRDone.Orders.Grains.Tests.ReadModels;
+namespace GetRDone.Orders.Grains.Tests.ReadModels.Client;
 
 /// <summary>
 ///     Tests for the ClientOrders projection. Each test projects the orders of a new client user, so it starts with none.

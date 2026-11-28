@@ -18,7 +18,7 @@ using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.StartOrderDraftTestData;
 
-namespace GetRDone.Orders.Grains.Tests.ReadModels;
+namespace GetRDone.Orders.Grains.Tests.ReadModels.Staff;
 
 /// <summary>
 ///     Tests for the staff dashboard's In progress projection. There is one projection per tenant, so the tests of this class

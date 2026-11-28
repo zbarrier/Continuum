@@ -33,7 +33,7 @@ public sealed class VendorOrdersGrain(
     public async Task<Result<VendorOrdersPage>> GetOrdersAsync(int skip, int take)
     {
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-        return await StaffReadModels.EnsureValidPage(skip, take)
+        return await ReadModelPages.EnsureValidPage(skip, take)
             .BindTry(async () =>
             {
                 var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);

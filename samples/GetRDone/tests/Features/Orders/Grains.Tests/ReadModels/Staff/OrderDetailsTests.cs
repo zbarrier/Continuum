@@ -17,7 +17,7 @@ using Orleans.Runtime;
 
 using static GetRDone.Orders.Grains.Tests.Data.StartOrderDraftTestData;
 
-namespace GetRDone.Orders.Grains.Tests.ReadModels;
+namespace GetRDone.Orders.Grains.Tests.ReadModels.Staff;
 
 /// <summary>
 ///     Tests for the staff order page's OrderDetails projection. Each test projects a new order, so it starts with nothing.
