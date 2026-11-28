@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Abstractions\GetRDone.Orders.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\GetRDone.Email\GetRDone.Email.csproj" />
     <ProjectReference Include="$(ContinuumSrc)Streaming.Orleans\Continuum.Streaming.Orleans.csproj" />
+    <ProjectReference Include="..\Projections.RavenDB\GetRDone.Orders.Projections.RavenDB.csproj" />
   </ItemGroup>
 
 </Project>

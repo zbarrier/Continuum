@@ -25,13 +25,15 @@ var identityDb = builder.AddSqlServer("sql", port: 14330)
     .WithDataVolume()
     .AddDatabase("identitydb");
 
-// The read models: the projections, their stream provider's checkpoint and the seeded lookups. RavenDB keeps each grain's
-// state as a JSON document that can be browsed in RavenDB Studio at http://localhost:18080 (host 18080 -> container
-// 8080, not proxied). The data volume keeps them across AppHost restarts.
-var readModels = builder.AddRavenDB("ravendb")
+// The read models: the projection grains, their stream provider's checkpoint, the seeded lookups, and the documents the
+// Subscriptions Worker projects with their checkpoints. RavenDB keeps each as a JSON document that can be browsed in
+// RavenDB Studio at http://localhost:18080 (host 18080 -> container 8080, not proxied). The data volume keeps them across
+// AppHost restarts. The resource (and connection) name says which store it is, since read models may be split across
+// several databases; inside the RavenDB server the database is just "readmodels".
+var ravendbReadModels = builder.AddRavenDB("ravendb")
     .WithEndpoint("http", endpoint => endpoint.Port = 18080)
     .WithDataVolume()
-    .AddDatabase("readmodels", ensureCreated: true);
+    .AddDatabase("ravendb-readmodels", databaseName: "readmodels", ensureCreated: true);
 
 // A new cluster ID each run: the clustering table now outlives the AppHost, and a silo joining the previous run's
 // cluster would wait on its dead silos.
@@ -40,9 +42,9 @@ var readModels = builder.AddRavenDB("ravendb")
 var orleans = builder.AddOrleans("getrdone")
     .WithClusterId($"getrdone-{Guid.NewGuid():N}")
     .WithClustering(clustering)
-    .WithGrainStorage("Default", readModels)
-    .WithGrainStorage("Projections", readModels)
-    .WithGrainStorage("SubscriptionCheckpointStore", readModels);
+    .WithGrainStorage("Default", ravendbReadModels)
+    .WithGrainStorage("Projections", ravendbReadModels)
+    .WithGrainStorage("SubscriptionCheckpointStore", ravendbReadModels);
 
 var identity = builder.AddProject<Projects.GetRDone_Identity>("identity")
     .WithReference(identityDb)
@@ -52,18 +54,20 @@ var identity = builder.AddProject<Projects.GetRDone_Identity>("identity")
 var silo = builder.AddProject<Projects.GetRDone_Silo>("silo")
     .WithReference(orleans)
     .WithReference(kurrentdb)
-    .WithReference(readModels)
+    .WithReference(ravendbReadModels)
     .WithReference(mailpit)
     .WaitFor(kurrentdb)
-    .WaitFor(readModels)
+    .WaitFor(ravendbReadModels)
     .WaitFor(clustering);
 
-// Hosts the automations' KurrentDB catch-up subscriptions and calls the silo as a cluster client. Exactly one instance:
-// a catch-up subscription doesn't share its work with other instances, so a second one would handle every event again.
+// Hosts the automations' and projections' KurrentDB catch-up subscriptions and calls the silo as a cluster client.
+// Exactly one instance: a catch-up subscription doesn't share its work with other instances, so a second one would
+// handle every event again. The projections write the RavenDB read models the silo's query grains read.
 builder.AddProject<Projects.GetRDone_Subscriptions_Worker>("subscriptions-worker")
     .WithReplicas(1)
     .WithReference(orleans.AsClient())
     .WithReference(kurrentdb)
+    .WithReference(ravendbReadModels)
     .WaitFor(silo);
 
 var web = builder.AddProject<Projects.GetRDone_Web>("web")

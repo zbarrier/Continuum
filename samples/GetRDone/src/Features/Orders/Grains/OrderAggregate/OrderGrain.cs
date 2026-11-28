@@ -47,8 +47,8 @@ public sealed partial class OrderGrain
     /// <summary>
     ///     Sends every order event to the stream of the user who started the order and to its tenant's orders stream as well,
     ///     so the client user's read models (such as <see cref="ClientOrderDraftsGrain"/> and <see cref="ClientOrdersGrain"/>)
-    ///     see all of that user's orders on one stream, and the staff dashboard (<see cref="UnassignedOrdersGrain"/>,
-    ///     <see cref="InProgressOrdersGrain"/> and <see cref="ShippedOrdersGrain"/>) all of the tenant's orders.
+    ///     see all of that user's orders on one stream, and the staff dashboard's In progress and Shipped lists
+    ///     (<see cref="InProgressOrdersGrain"/> and <see cref="ShippedOrdersGrain"/>) all of the tenant's orders.
     /// </summary>
     protected override IReadOnlyList<StreamTarget> GetStreamTargets(object @event)
     {

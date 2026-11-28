@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The read models the Subscriptions Worker projects straight into RavenDB, with their indexes. The worker writes them;
+	   the Grains project's query grains read them. -->
+
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<PackageReference Include="RavenDB.Client" Version="6.2.22" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\Abstractions\GetRDone.Orders.Abstractions.csproj" />
+	<ProjectReference Include="$(ContinuumSrc)Streaming\Continuum.Streaming.csproj" />
+  </ItemGroup>
+
+</Project>

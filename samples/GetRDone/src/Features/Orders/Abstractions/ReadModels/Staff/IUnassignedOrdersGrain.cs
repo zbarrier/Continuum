@@ -6,7 +6,7 @@ namespace GetRDone.Orders.Abstractions.ReadModels;
 
 /// <summary>
 ///     The Unassigned list on the staff dashboard (the UnassignedOrders read model): the tenant's submitted orders that have
-///     their number and nobody assigned yet, oldest order number first. Each tenant has one instance, keyed <c>{tenantId}|default</c>,
+///     their number and nobody assigned yet, oldest order number first. Each tenant's list is keyed <c>{tenantId}|default</c>,
 ///     and only AMC staff (<see cref="StaffRoles.Staff"/>) can read it.
 /// </summary>
 public interface IUnassignedOrdersGrain : IGrainWithStringKey

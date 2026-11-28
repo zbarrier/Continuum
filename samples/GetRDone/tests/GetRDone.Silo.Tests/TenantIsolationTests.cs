@@ -88,6 +88,48 @@ public sealed class TenantIsolationTests(TenantIsolationCluster fixture) : IClas
         Assert.Equal($"Tenant \"{TenantId}\" attempted to access tenant \"{OtherTenantId}\"", exception.Message);
     }
 
+    [Fact]
+    public async Task AClientCall_ToAStatelessWorker_ByAUserOfTheGrainsTenant_IsAllowed()
+    {
+        GivenSignedIn(User(TenantId));
+        var key = TenantKey.Create(TenantId, "worker");
+
+        Assert.Equal(key, await GrainFactory.GetGrain<ITenantWorkerGrain>(key).GetKeyAsync());
+    }
+
+    [Fact]
+    public async Task AClientCall_ToAStatelessWorker_ByAUserOfAnotherTenant_IsRejected()
+    {
+        GivenSignedIn(User(OtherTenantId));
+
+        var exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => GrainFactory.GetGrain<ITenantWorkerGrain>(TenantKey.Create(TenantId, "worker")).GetKeyAsync());
+
+        Assert.Equal($"A user of tenant \"{OtherTenantId}\" attempted to access tenant \"{TenantId}\".", exception.Message);
+    }
+
+    [Fact]
+    public async Task AGrainCall_IntoAStatelessWorkerOfTheGrainsOwnTenant_IsAllowed()
+    {
+        GivenSignedIn(User(TenantId));
+        var caller = GrainFactory.GetGrain<ITenantCallerGrain>(TenantKey.Create(TenantId, "caller"));
+        var workerKey = TenantKey.Create(TenantId, "worker");
+
+        Assert.Equal(workerKey, await caller.CallWorkerAsync(workerKey));
+    }
+
+    [Fact]
+    public async Task AGrainCall_IntoAStatelessWorkerOfAnotherTenant_IsRejected()
+    {
+        GivenSignedIn(User(TenantId));
+        var caller = GrainFactory.GetGrain<ITenantCallerGrain>(TenantKey.Create(TenantId, "caller"));
+
+        var exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => caller.CallWorkerAsync(TenantKey.Create(OtherTenantId, "worker")));
+
+        Assert.Equal($"Tenant \"{TenantId}\" attempted to access tenant \"{OtherTenantId}\"", exception.Message);
+    }
+
     /// <summary>A signed-in user of <paramref name="tenantId"/>, with the <c>tenant_id</c> claim GetRDone.Identity issues.</summary>
     private static ClaimsPrincipal User(string? tenantId)
     {

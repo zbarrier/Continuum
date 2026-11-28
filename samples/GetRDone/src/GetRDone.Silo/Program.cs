@@ -9,6 +9,7 @@ using GetRDone.Orders.Grains;
 using GetRDone.Orders.Grains.Notifications;
 using GetRDone.Orders.Grains.OrderAggregate;
 using GetRDone.Orders.Grains.ReadModels;
+using GetRDone.Orders.Projections.RavenDB;
 using GetRDone.Silo;
 
 using KurrentDB.Client;
@@ -16,6 +17,8 @@ using KurrentDB.Client;
 using ManagedCode.Orleans.Identity.Server.Extensions;
 
 using Orleans.Streams;
+
+using Raven.Client.Documents;
 
 const string CheckpointConnectionName = "checkpoints";
 
@@ -26,6 +29,10 @@ builder.AddServiceDefaults();
 // Aspire-provided resources: Azure Table storage for Orleans clustering and KurrentDB for event logs.
 builder.AddKeyedAzureTableServiceClient("clustering");
 builder.AddKeyedKurrentDBClient(GetRDoneStorage.DefaultConnectionName);
+
+// The read models the Subscriptions Worker projects into RavenDB, which query grains such as UnassignedOrdersGrain read.
+// The grain storage providers below build their own clients from the same connection string.
+builder.AddRavenDBClient("ravendb-readmodels");
 
 builder.Services.AddDefaultTypeMapAttributeMappers(GetRDoneStorage.DefaultConnectionName, TypeMapKinds.DomainEvent | TypeMapKinds.Metadata);
 builder.AddTypeMappedJsonGrainStorageSerializer(GetRDoneStorage.DefaultConnectionName, requireStoredType: true);
@@ -135,4 +142,7 @@ var app = builder.Build();
 
 app.MapDefaultEndpoints();
 
-app.Run();
+// The query grains read the projections through their indexes, so create them before the silo takes calls.
+await OrderProjectionIndexes.CreateAsync(app.Services.GetRequiredService<IDocumentStore>());
+
+await app.RunAsync();
