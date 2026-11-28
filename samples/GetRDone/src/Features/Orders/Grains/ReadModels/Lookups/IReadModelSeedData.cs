@@ -2,7 +2,10 @@ using GetRDone.Orders.Abstractions.ReadModels;
 
 namespace GetRDone.Orders.Grains.ReadModels;
 
-/// <summary>Supplies the reference data a tenant's read models are seeded with when they are first activated.</summary>
+/// <summary>
+///     Supplies the reference data a tenant's read models are seeded with. Each read model rewrites its stored data on
+///     activation whenever it differs from the seed, so the seed stays the source of truth even in durable storage.
+/// </summary>
 /// <remarks>The silo registers <see cref="SampleSeedData"/>; tests register their own data.</remarks>
 public interface IReadModelSeedData
 {

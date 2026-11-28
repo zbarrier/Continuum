@@ -25,11 +25,24 @@ var identityDb = builder.AddSqlServer("sql", port: 14330)
     .WithDataVolume()
     .AddDatabase("identitydb");
 
+// The read models: the projections, their stream provider's checkpoint and the seeded lookups. RavenDB keeps each grain's
+// state as a JSON document that can be browsed in RavenDB Studio at http://localhost:18080 (host 18080 -> container
+// 8080, not proxied). The data volume keeps them across AppHost restarts.
+var readModels = builder.AddRavenDB("ravendb")
+    .WithEndpoint("http", endpoint => endpoint.Port = 18080)
+    .WithDataVolume()
+    .AddDatabase("readmodels", ensureCreated: true);
+
 // A new cluster ID each run: the clustering table now outlives the AppHost, and a silo joining the previous run's
 // cluster would wait on its dead silos.
+// "Default" holds the seeded lookups and is the storage Orleans resolves for journaled grains, whose events are in
+// KurrentDB. The projections and their checkpoint share one database, so they are always kept or cleared together.
 var orleans = builder.AddOrleans("getrdone")
     .WithClusterId($"getrdone-{Guid.NewGuid():N}")
-    .WithClustering(clustering);
+    .WithClustering(clustering)
+    .WithGrainStorage("Default", readModels)
+    .WithGrainStorage("Projections", readModels)
+    .WithGrainStorage("SubscriptionCheckpointStore", readModels);
 
 var identity = builder.AddProject<Projects.GetRDone_Identity>("identity")
     .WithReference(identityDb)
@@ -39,8 +52,10 @@ var identity = builder.AddProject<Projects.GetRDone_Identity>("identity")
 var silo = builder.AddProject<Projects.GetRDone_Silo>("silo")
     .WithReference(orleans)
     .WithReference(kurrentdb)
+    .WithReference(readModels)
     .WithReference(mailpit)
     .WaitFor(kurrentdb)
+    .WaitFor(readModels)
     .WaitFor(clustering);
 
 // Hosts the automations' KurrentDB catch-up subscriptions and calls the silo as a cluster client. Exactly one instance:

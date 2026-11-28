@@ -15,9 +15,6 @@ using KurrentDB.Client;
 
 using ManagedCode.Orleans.Identity.Server.Extensions;
 
-using Orleans.Configuration;
-using Orleans.Serialization;
-using Orleans.Storage;
 using Orleans.Streams;
 
 const string CheckpointConnectionName = "checkpoints";
@@ -50,9 +47,10 @@ builder.Services.AddSmtpEmailSender();
 // The emails link to GetRDone.Web, whose URL the AppHost passes as WEB_BASE_URL.
 builder.Services.Configure<NotificationOptions>(options => options.WebBaseUrl = builder.Configuration["WEB_BASE_URL"]);
 
-// Where the order projections' stream provider keeps its $all position. It is grain-backed and held in memory, like
-// the projections themselves, so a silo restart loses both and the projections are rebuilt from the start of $all.
-// A durable checkpoint with in-memory projections would skip every event before the restart.
+// Where the order projections' stream provider keeps its $all position. It is grain-backed, and the AppHost stores the
+// checkpoint grain in the same RavenDB database as the projections, so the two are always kept or cleared together.
+// A checkpoint kept without its projections would skip every event before it; projections kept without their checkpoint
+// are rebuilt from the start of $all, skipping the events their watermarks show are already applied.
 builder.AddSubscriptionCheckpointStore<ulong>(CheckpointConnectionName);
 
 // Where the order reactions' stream provider keeps its $all position. A reaction runs a command, so it must never run
@@ -61,20 +59,14 @@ builder.AddKurrentDBCheckpointStore(GetRDoneStorage.DefaultConnectionName);
 
 builder.UseOrleans(silo =>
 {
-    // Default grain storage for read-model grains. Orleans also resolves a grain storage provider when activating
-    // journaled grains, even though their events are stored by the KurrentDB log-consistency provider.
-    silo.AddMemoryGrainStorageAsDefault();
+    // The grain storage providers, "Default", OrderProjections.StorageName and SubscriptionCheckpointGrain.StorageName,
+    // are all RavenDB, configured by the AppHost. "Default" holds the seeded lookups, and Orleans also resolves it when
+    // activating journaled grains, even though their events are stored by the KurrentDB log-consistency provider.
     //silo.AddKurrentDBBasedLogConsistencyProviderAsDefault();
     silo.AddOrleansIdentity();
     silo.AddActivityPropagation();
 
     silo.AddTenantIsolation();
-
-    silo.AddMemoryGrainStorage(SubscriptionCheckpointGrain.StorageName);
-    // Projection state is written with the Orleans serializer, which round-trips the [GenerateSerializer] state exactly.
-    silo.AddMemoryGrainStorage(OrderProjections.StorageName);
-    silo.Services.AddOptions<MemoryGrainStorageOptions>(OrderProjections.StorageName)
-        .PostConfigure<Serializer>((options, serializer) => options.GrainStorageSerializer = new OrleansGrainStorageSerializer(serializer));
 
     // Reads the order streams from $all and delivers them, and the per-user client orders streams their events name as
     // stream targets, to the order projections' implicit subscriptions. See OrderProjections.

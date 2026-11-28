@@ -18,7 +18,7 @@ public sealed class AssignableVendorsGrain(
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-        if (!state.RecordExists && seedData.GetSeed(tenantId) is { } seed)
+        if (seedData.GetSeed(tenantId) is { } seed && !state.State.Vendors.Matches(seed.Vendors))
         {
             state.State.Vendors = seed.Vendors;
             await state.WriteStateAsync(cancellationToken);

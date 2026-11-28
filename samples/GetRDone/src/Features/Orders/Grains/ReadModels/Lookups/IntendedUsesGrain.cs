@@ -18,7 +18,7 @@ public sealed class IntendedUsesGrain(
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-        if (!state.RecordExists && seedData.GetSeed(tenantId) is { } seed)
+        if (seedData.GetSeed(tenantId) is { } seed && !state.State.IntendedUses.Matches(seed.IntendedUses))
         {
             state.State.IntendedUses = seed.IntendedUses;
             await state.WriteStateAsync(cancellationToken);

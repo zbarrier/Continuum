@@ -18,7 +18,7 @@ public sealed class UserDirectoryGrain(
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-        if (!state.RecordExists && seedData.GetSeed(tenantId) is { } seed)
+        if (seedData.GetSeed(tenantId) is { } seed && !state.State.Users.Matches(seed.Users))
         {
             state.State.Users = seed.Users;
             await state.WriteStateAsync(cancellationToken);
