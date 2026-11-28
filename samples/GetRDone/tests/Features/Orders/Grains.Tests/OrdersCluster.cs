@@ -38,7 +38,7 @@ public sealed class OrdersSiloConfigurator : ISiloConfigurator
 
         // The query grains' RavenDB read models. The container starts only when a test needs it; those tests await
         // RavenDBTestServer.GetStoreAsync before calling the grains, so this never waits for it to start.
-        siloBuilder.Services.AddSingleton(_ => RavenDBTestServer.GetStoreAsync().GetAwaiter().GetResult());
+        siloBuilder.Services.AddSingleton(_ => RavenDBTestServer.OpenSiloStoreAsync().GetAwaiter().GetResult());
 
         // Memory streams stand in for the KurrentDB stream providers, so the tests produce the events they would deliver.
         siloBuilder.AddMemoryStreams(OrderProjections.ProviderName, b => b.ConfigureStreamPubSub(StreamPubSubType.ImplicitOnly));

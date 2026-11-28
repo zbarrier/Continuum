@@ -1,3 +1,5 @@
+using GetRDone.Orders.Abstractions.ReadModels;
+
 namespace GetRDone.Orders.Projections.RavenDB.StaffDashboard;
 
 /// <summary>
@@ -28,8 +30,20 @@ public sealed class StaffDashboardOrder
     /// <summary>The order number, once the order has it.</summary>
     public long? OrderNumber { get; set; }
 
-    /// <summary>Whether the order has been assigned to one of the AMC's staff.</summary>
-    public bool IsAssigned { get; set; }
+    /// <summary>
+    ///     The staff member the order is assigned to, as a tenant user ID, which queries turn into their name; null until the
+    ///     order is assigned. An order is assigned only once.
+    /// </summary>
+    public string? AssignedToUserId { get; set; }
+
+    /// <summary>How far the order is, from when it is assigned.</summary>
+    public StaffOrderStatus? Status { get; set; }
+
+    /// <summary>When the client gets the report, from when the order is assigned to a vendor.</summary>
+    public DateOnly? DueDate { get; set; }
+
+    /// <summary>When the AMC shipped the report, which completes the order.</summary>
+    public DateTimeOffset? ShippedAt { get; set; }
 
     /// <summary>The document ID of an order's document.</summary>
     public static string IdFor(string orderId) => $"StaffDashboardOrders/{orderId}";

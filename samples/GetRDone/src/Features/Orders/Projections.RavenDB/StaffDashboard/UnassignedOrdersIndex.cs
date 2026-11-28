@@ -12,7 +12,7 @@ public sealed class UnassignedOrdersIndex : AbstractIndexCreationTask<StaffDashb
     public UnassignedOrdersIndex()
     {
         Map = orders => from order in orders
-                        where order.OrderNumber != null && !order.IsAssigned
+                        where order.OrderNumber != null && order.AssignedToUserId == null
                         select new { order.TenantId, order.OrderNumber };
     }
 

@@ -53,10 +53,58 @@ public sealed class StaffDashboardProjection(IDocumentStore store) : RavenDBProj
                     submitted.OrderNumber = numbered.OrderNumber;
                     break;
 
-                case OrderAssigned assigned when orders[StaffDashboardOrder.IdFor(assigned.OrderId)] is { } unassigned:
-                    unassigned.IsAssigned = true;
+                case OrderAssigned assigned when orders[StaffDashboardOrder.IdFor(assigned.OrderId)] is { AssignedToUserId: null } unassigned:
+                    unassigned.AssignedToUserId = assigned.AssignedToUserId;
+                    unassigned.Status = StaffOrderStatus.Assigned;
+                    break;
+
+                case OrderAcknowledged acknowledged:
+                    SetStatus(orders, acknowledged.OrderId, StaffOrderStatus.Acknowledged);
+                    break;
+
+                case DescriptionOfWorkSubmitted submitted:
+                    SetStatus(orders, submitted.OrderId, StaffOrderStatus.DescriptionOfWorkAwaitingApproval);
+                    break;
+
+                case DescriptionOfWorkApproved approved:
+                    SetStatus(orders, approved.OrderId, StaffOrderStatus.DescriptionOfWorkApproved);
+                    break;
+
+                case VendorAssigned vendorAssigned when InProgress(orders, vendorAssigned.OrderId) is { } inProgress:
+                    inProgress.Status = StaffOrderStatus.VendorAssigned;
+                    inProgress.DueDate = vendorAssigned.DueDate;
+                    break;
+
+                case InspectionScheduled scheduled:
+                    SetStatus(orders, scheduled.OrderId, StaffOrderStatus.InspectionScheduled);
+                    break;
+
+                case InspectionCompleted completed:
+                    SetStatus(orders, completed.OrderId, StaffOrderStatus.InspectionCompleted);
+                    break;
+
+                case ReportDelivered delivered:
+                    SetStatus(orders, delivered.OrderId, StaffOrderStatus.ReportDelivered);
+                    break;
+
+                case OrderShipped shipped when orders[StaffDashboardOrder.IdFor(shipped.OrderId)] is { ShippedAt: null } unshipped:
+                    unshipped.ShippedAt = shipped.OccurredAt;
+                    unshipped.Status = StaffOrderStatus.Shipped;
+                    unshipped.OrderNumber = shipped.OrderNumber ?? unshipped.OrderNumber;
                     break;
             }
+        }
+    }
+
+    /// <summary>The order's document while it is assigned and not shipped yet, the orders whose status the staff follow.</summary>
+    private static StaffDashboardOrder? InProgress(Dictionary<string, StaffDashboardOrder> orders, string orderId)
+        => orders[StaffDashboardOrder.IdFor(orderId)] is { AssignedToUserId: not null, ShippedAt: null } order ? order : null;
+
+    private static void SetStatus(Dictionary<string, StaffDashboardOrder> orders, string orderId, StaffOrderStatus status)
+    {
+        if (InProgress(orders, orderId) is { } order)
+        {
+            order.Status = status;
         }
     }
 
@@ -66,6 +114,14 @@ public sealed class StaffDashboardProjection(IDocumentStore store) : RavenDBProj
         RequestAndPropertySaved saved => saved.OrderId,
         OrderNumberAssigned numbered => numbered.OrderId,
         OrderAssigned assigned => assigned.OrderId,
+        OrderAcknowledged acknowledged => acknowledged.OrderId,
+        DescriptionOfWorkSubmitted submitted => submitted.OrderId,
+        DescriptionOfWorkApproved approved => approved.OrderId,
+        VendorAssigned vendorAssigned => vendorAssigned.OrderId,
+        InspectionScheduled scheduled => scheduled.OrderId,
+        InspectionCompleted completed => completed.OrderId,
+        ReportDelivered delivered => delivered.OrderId,
+        OrderShipped shipped => shipped.OrderId,
         _ => null
     };
 }

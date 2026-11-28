@@ -1,7 +1,7 @@
 using GetRDone.Orders.Projections.RavenDB;
-using GetRDone.Orders.Projections.RavenDB.StaffDashboard;
 
 using Raven.Client.Documents;
+using Raven.Client.Documents.Operations.Indexes;
 using Raven.Client.ServerWide;
 using Raven.Client.ServerWide.Operations;
 
@@ -21,21 +21,32 @@ public static class RavenDBTestServer
 
     private static readonly Lazy<Task<IDocumentStore>> Store = new(StartAsync);
 
-    /// <summary>
-    ///     The database, with the projections' indexes. Tests whose grains read it await this before calling them; the test
-    ///     silo's <see cref="IDocumentStore"/> is this same store.
-    /// </summary>
+    /// <summary>The database, with the projections' indexes, which the tests project into.</summary>
     public static Task<IDocumentStore> GetStoreAsync() => Store.Value;
 
-    /// <summary>Waits until the projections' indexes include every document saved so far.</summary>
+    /// <summary>
+    ///     A new store on the same database, for a test silo, whose service provider disposes it when the silo stops; the
+    ///     store of <see cref="GetStoreAsync"/> stays open for the rest of the run.
+    /// </summary>
+    public static async Task<IDocumentStore> OpenSiloStoreAsync()
+    {
+        var store = await GetStoreAsync();
+        return new DocumentStore { Urls = store.Urls, Database = store.Database }.Initialize();
+    }
+
+    /// <summary>Waits until every index of the database includes every document saved so far.</summary>
     public static async Task WaitForIndexesAsync()
     {
         var store = await GetStoreAsync();
+        var indexNames = await store.Maintenance.SendAsync(new GetIndexNamesOperation(0, int.MaxValue));
         using var session = store.OpenAsyncSession();
-        await session.Query<StaffDashboardOrder, UnassignedOrdersIndex>()
-            .Customize(query => query.WaitForNonStaleResults(TimeSpan.FromSeconds(30)))
-            .Take(0)
-            .ToListAsync();
+        foreach (var indexName in indexNames)
+        {
+            await session.Advanced.AsyncDocumentQuery<object>(indexName)
+                .WaitForNonStaleResults(TimeSpan.FromSeconds(30))
+                .Take(0)
+                .ToListAsync();
+        }
     }
 
     private static async Task<IDocumentStore> StartAsync()

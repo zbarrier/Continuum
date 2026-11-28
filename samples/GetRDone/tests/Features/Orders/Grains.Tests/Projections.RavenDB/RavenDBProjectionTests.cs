@@ -67,7 +67,7 @@ public sealed class RavenDBProjectionTests : IAsyncLifetime
         ], Ct);
 
         var order = await LoadAsync(orderId);
-        Assert.False(order?.IsAssigned);
+        Assert.Null(order?.AssignedToUserId);
         Assert.Equal(610_802, order?.OrderNumber);
         Assert.Equal(13UL, await _checkpoints.GetLastCheckpointAsync(_subscriptionName, "0", Ct));
     }
