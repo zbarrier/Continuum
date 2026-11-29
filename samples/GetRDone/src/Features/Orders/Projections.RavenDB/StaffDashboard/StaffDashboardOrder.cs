@@ -18,7 +18,10 @@ public sealed class StaffDashboardOrder
     /// <summary>The order, as a tenant-qualified order ID.</summary>
     public string OrderId { get; set; } = "";
 
-    /// <summary>The client the order is for, as a tenant-qualified client ID, which queries turn into the client's name.</summary>
+    /// <summary>
+    ///     The client the order is for, as a tenant-qualified client ID, which queries turn into the client's name by loading its
+    ///     <see cref="UserDirectory.UserDirectoryOrganization"/>.
+    /// </summary>
     public string ClientId { get; set; } = "";
 
     /// <summary>The property address on one line.</summary>
@@ -31,8 +34,8 @@ public sealed class StaffDashboardOrder
     public long? OrderNumber { get; set; }
 
     /// <summary>
-    ///     The staff member the order is assigned to, as a tenant user ID, which queries turn into their name; null until the
-    ///     order is assigned. An order is assigned only once.
+    ///     The staff member the order is assigned to, as a tenant user ID, which queries turn into their name by loading their
+    ///     <see cref="UserDirectory.UserDirectoryUser"/>; null until the order is assigned. An order is assigned only once.
     /// </summary>
     public string? AssignedToUserId { get; set; }
 

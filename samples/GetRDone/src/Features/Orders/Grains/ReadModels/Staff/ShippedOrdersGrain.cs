@@ -4,6 +4,7 @@ using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions.ReadModels;
 using GetRDone.Orders.Projections.RavenDB.StaffDashboard;
+using GetRDone.Orders.Projections.RavenDB.UserDirectory;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Orleans.Concurrency;
 
 using Raven.Client.Documents;
+using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 
 namespace GetRDone.Orders.Grains.ReadModels;
@@ -32,21 +34,31 @@ public sealed class ShippedOrdersGrain(IDocumentStore store, ILogger<ShippedOrde
             .BindTry(async () =>
             {
                 TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
 
                 using var session = store.OpenAsyncSession();
-                var documents = await session.Query<StaffDashboardOrder, ShippedOrdersIndex>()
+                var query = session.Query<StaffDashboardOrder, ShippedOrdersIndex>()
                     .Statistics(out QueryStatistics statistics)
                     .Where(order => order.TenantId == tenantId)
                     .OrderByDescending(order => order.ShippedAt)
-                    .ThenBy(order => order.OrderId)
+                    .ThenBy(order => order.OrderId);
+                var rows = await (
+                        from order in query
+                        let client = RavenQuery.Load<UserDirectoryOrganization>(UserDirectoryOrganization.IdPrefix + order.ClientId)
+                        select new
+                        {
+                            order.OrderId,
+                            order.OrderNumber,
+                            ClientName = client != null ? client.Name : null,
+                            order.PropertyAddress,
+                            order.ShippedAt
+                        })
                     .Skip(skip)
                     .Take(take)
                     .ToListAsync();
 
-                var orders = documents
-                    .Select(order => new ShippedOrder(order.OrderId, order.OrderNumber, names.ClientName(order.ClientId),
-                        order.PropertyAddress, order.ShippedAt!.Value))
+                var orders = rows
+                    .Select(row => new ShippedOrder(row.OrderId, row.OrderNumber, row.ClientName, row.PropertyAddress,
+                        row.ShippedAt!.Value))
                     .ToArray();
                 return Result.Success(new ShippedOrdersPage(orders, (int)statistics.TotalResults));
             }, ex => GlobalGrainErrorHandler.Default(ex, logger));

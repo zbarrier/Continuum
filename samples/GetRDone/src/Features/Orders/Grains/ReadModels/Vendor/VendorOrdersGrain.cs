@@ -31,9 +31,8 @@ public sealed class VendorOrdersGrain(IDocumentStore store, ILogger<VendorOrders
             .BindTry(async () =>
             {
                 TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
 
-                return await this.GetCurrentVendorId(names, tenantId).Bind(async vendorId =>
+                return await (await this.GetCurrentVendorIdAsync(GrainFactory, tenantId)).Bind(async vendorId =>
                 {
                     using var session = store.OpenAsyncSession();
                     var documents = await session.Query<VendorOrdersIndex.Result, VendorOrdersIndex>()

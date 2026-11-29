@@ -4,9 +4,10 @@ namespace GetRDone.Orders.Grains.ReadModels;
 
 /// <summary>The names of a tenant's users, clients and vendors, from its user directory and its fee panel.</summary>
 /// <remarks>
-///     The projections store user, client and vendor IDs and turn them into names when they are read, from the tenant's
-///     user directory. Stream deliveries carry no signed-in user, so a projection can't call the directory while it applies
-///     an event; a query carries the user who asked, and the names are always current.
+///     The order page projections store user, client and vendor IDs and turn them into names when they are read, from the
+///     tenant's user directory. Stream deliveries carry no signed-in user, so a projection can't call the directory while it
+///     applies an event; a query carries the user who asked, and the names are always current. The RavenDB lists don't use
+///     it: their queries load the names they show from the directory's documents.
 /// </remarks>
 internal sealed class UserDirectoryNames
 {
@@ -37,9 +38,6 @@ internal sealed class UserDirectoryNames
     /// <summary>The name of the organization the user works for, or null when the directory doesn't know them.</summary>
     public string? OrganizationName(string? userId)
         => userId is not null && _users.TryGetValue(userId, out var user) ? user.OrganizationName : null;
-
-    /// <summary>The vendor the user works for, as a tenant-qualified vendor ID, or null when they are not a vendor user.</summary>
-    public string? VendorIdOf(string? userId) => userId is not null && _users.TryGetValue(userId, out var user) ? user.VendorId : null;
 
     /// <summary>The client's organization name, from any of its users, or null when the directory doesn't know the client.</summary>
     public string? ClientName(string clientId) => _clientNames.GetValueOrDefault(clientId);

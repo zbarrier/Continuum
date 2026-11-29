@@ -30,9 +30,15 @@ public sealed class UserDirectoryUser
 
     public string? VendorId { get; set; }
 
+    /// <summary>
+    ///     The prefix of every user's document ID, followed by the user ID. Queries that load a user's document by an ID they
+    ///     store, such as the staff dashboard's, prepend it.
+    /// </summary>
+    public const string IdPrefix = "UserDirectoryUsers/";
+
     /// <summary>The document ID of a user's document.</summary>
-    public static string IdFor(string userId) => $"UserDirectoryUsers/{userId}";
+    public static string IdFor(string userId) => IdPrefix + userId;
 
     /// <summary>The prefix of the document IDs of a tenant's users; the <c>|</c> keeps one tenant's ID from matching another's.</summary>
-    public static string TenantPrefix(string tenantId) => $"UserDirectoryUsers/{tenantId}|";
+    public static string TenantPrefix(string tenantId) => $"{IdPrefix}{tenantId}|";
 }

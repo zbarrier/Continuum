@@ -14,6 +14,12 @@ public sealed class UserDirectoryOrganization
 
     public string Name { get; set; } = "";
 
+    /// <summary>
+    ///     The prefix of every organization's document ID, followed by the organization's ID. Queries that load a client's
+    ///     name by the client ID they store, such as the staff dashboard's, prepend it.
+    /// </summary>
+    public const string IdPrefix = "UserDirectoryOrganizations/";
+
     /// <summary>The document ID of an organization's document.</summary>
-    public static string IdFor(string organizationId) => $"UserDirectoryOrganizations/{organizationId}";
+    public static string IdFor(string organizationId) => IdPrefix + organizationId;
 }

@@ -40,7 +40,7 @@ public sealed class VendorOrderDetailsGrain(
             {
                 var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
 
-                return this.GetCurrentVendorId(names, tenantId)
+                return (await this.GetCurrentVendorIdAsync(GrainFactory, tenantId))
                     .Ensure(vendorId => vendorId == State.Vendor!.VendorId,
                         _ => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                             "You can only see orders assigned to your vendor."))

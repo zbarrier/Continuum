@@ -4,6 +4,7 @@ using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions.ReadModels;
 using GetRDone.Orders.Projections.RavenDB.StaffDashboard;
+using GetRDone.Orders.Projections.RavenDB.UserDirectory;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Orleans.Concurrency;
 
 using Raven.Client.Documents;
+using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 
 namespace GetRDone.Orders.Grains.ReadModels;
@@ -22,7 +24,9 @@ namespace GetRDone.Orders.Grains.ReadModels;
 /// <remarks>
 ///     A stateless worker keyed <c>{tenantId}|default</c>, so the tenant isolation filters check its key like any grain's,
 ///     and it reads only its own tenant's orders. The list is eventually consistent: RavenDB updates the index shortly after
-///     the projection saves an order.
+///     the projection saves an order. The query loads each order's client name from the user directory's documents
+///     (<see cref="UserDirectoryOrganization"/>) as it returns the page, so names are current without reading the whole
+///     directory; a client the directory doesn't know yet has no name.
 /// </remarks>
 [StatelessWorker]
 [GrainType("unassignedOrders")]
@@ -36,20 +40,30 @@ public sealed class UnassignedOrdersGrain(IDocumentStore store, ILogger<Unassign
             .BindTry(async () =>
             {
                 TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
 
                 using var session = store.OpenAsyncSession();
-                var documents = await session.Query<StaffDashboardOrder, UnassignedOrdersIndex>()
+                var query = session.Query<StaffDashboardOrder, UnassignedOrdersIndex>()
                     .Statistics(out QueryStatistics statistics)
                     .Where(order => order.TenantId == tenantId)
-                    .OrderBy(order => order.OrderNumber)
+                    .OrderBy(order => order.OrderNumber);
+                var rows = await (
+                        from order in query
+                        let client = RavenQuery.Load<UserDirectoryOrganization>(UserDirectoryOrganization.IdPrefix + order.ClientId)
+                        select new
+                        {
+                            order.OrderId,
+                            order.OrderNumber,
+                            ClientName = client != null ? client.Name : null,
+                            order.PropertyAddress,
+                            order.FormTypeName
+                        })
                     .Skip(skip)
                     .Take(take)
                     .ToListAsync();
 
-                var orders = documents
-                    .Select(order => new UnassignedOrder(order.OrderId, order.OrderNumber!.Value, names.ClientName(order.ClientId),
-                        order.PropertyAddress, order.FormTypeName))
+                var orders = rows
+                    .Select(row => new UnassignedOrder(row.OrderId, row.OrderNumber!.Value, row.ClientName, row.PropertyAddress,
+                        row.FormTypeName))
                     .ToArray();
                 return Result.Success(new UnassignedOrdersPage(orders, (int)statistics.TotalResults));
             }, ex => GlobalGrainErrorHandler.Default(ex, logger));
