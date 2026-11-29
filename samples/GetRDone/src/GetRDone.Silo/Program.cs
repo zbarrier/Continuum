@@ -11,6 +11,7 @@ using GetRDone.Orders.Grains.OrderAggregate;
 using GetRDone.Orders.Grains.ReadModels;
 using GetRDone.Orders.Projections.RavenDB;
 using GetRDone.Silo;
+using GetRDone.Silo.Seeding;
 
 using KurrentDB.Client;
 
@@ -50,6 +51,9 @@ builder.Services.AddSingleton<IReadModelSeedData, SampleSeedData>();
 
 // The notifications email over SMTP, which is Mailpit locally (the "mailpit" connection string).
 builder.Services.AddSmtpEmailSender();
+
+// Registers the demo's tenant, client and vendor and adds their users once the silo has started.
+builder.Services.AddHostedService<StartupSeeder>();
 
 // The emails link to GetRDone.Web, whose URL the AppHost passes as WEB_BASE_URL.
 builder.Services.Configure<NotificationOptions>(options => options.WebBaseUrl = builder.Configuration["WEB_BASE_URL"]);

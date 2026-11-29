@@ -8,6 +8,7 @@ using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
 using GetRDone.Orders.Grains.OrderAggregate;
+using GetRDone.SharedKernel;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;

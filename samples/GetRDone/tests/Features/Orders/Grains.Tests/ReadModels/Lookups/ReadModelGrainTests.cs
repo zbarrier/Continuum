@@ -6,6 +6,7 @@ using Continuum.Orleans.Tenancy;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.ReadModels;
 using GetRDone.Orders.Grains.Tests.Data;
+using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
 

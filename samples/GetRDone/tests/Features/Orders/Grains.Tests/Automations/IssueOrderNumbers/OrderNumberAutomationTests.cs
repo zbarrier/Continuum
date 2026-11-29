@@ -5,6 +5,7 @@ using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
 using GetRDone.Orders.Automations;
 using GetRDone.Orders.Automations.IssueOrderNumbers;
 using GetRDone.Orders.Grains.Tests.Data;
+using GetRDone.SharedKernel;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

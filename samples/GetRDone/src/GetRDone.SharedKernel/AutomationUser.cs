@@ -2,7 +2,7 @@ using System.Security.Claims;
 
 using Continuum.Orleans.Tenancy;
 
-namespace GetRDone.Orders.Abstractions;
+namespace GetRDone.SharedKernel;
 
 /// <summary>
 ///     A service account an automation runs as, so its grain calls pass <c>[Authorize]</c> and the events they record
@@ -10,7 +10,7 @@ namespace GetRDone.Orders.Abstractions;
 /// </summary>
 /// <remarks>
 ///     GetRDone.Identity seeds the same accounts (<c>IdentitySeeder</c>) with no password, so nobody can sign in as them,
-///     and <c>SampleSeedData</c> lists them in the user directory; keep the IDs in sync. The worker is a trusted cluster
+///     and the startup seeder adds them as users of the tenant; keep the IDs in sync. The worker is a trusted cluster
 ///     client and a grain's reaction runs in the silo, so an automation signs in by building its own principal, with the
 ///     claims GetRDone.Identity issues, rather than requesting a token (see <c>SignIn</c> in GetRDone.Orders.Automations
 ///     and the order's reaction to an issued order number). The grains use the accounts to authorize the automations'
@@ -19,13 +19,19 @@ namespace GetRDone.Orders.Abstractions;
 public sealed class AutomationUser
 {
     /// <summary>The role GetRDone.Identity gives the automation accounts (<c>GetRDoneRoles.Automation</c>).</summary>
-    public const string Role = "automation";
+    public const string Role = UserRoles.Automation;
 
     private AutomationUser(string userGuid, string displayName)
     {
         UserGuid = userGuid;
         DisplayName = displayName;
     }
+
+    /// <summary>
+    ///     The startup seeder, which registers the demo's tenant, clients and vendors and adds their users when the silo
+    ///     starts.
+    /// </summary>
+    public static AutomationUser SeedScript { get; } = new("0a1b2c00-4c2d-4e6f-9a8b-0c1d2e3f4a5b", "Seed Script");
 
     /// <summary>Gives submitted orders their order numbers.</summary>
     public static AutomationUser OrderNumberAssigner { get; } = new("0a1b2c01-5d3e-4f7a-8b9c-1d2e3f4a5b6c", "Order Number Assigner");

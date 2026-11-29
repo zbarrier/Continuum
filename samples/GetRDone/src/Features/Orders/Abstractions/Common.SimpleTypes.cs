@@ -68,25 +68,6 @@ public sealed record OrderNumber : Int64ValueObject<OrderNumber>
     private OrderNumber(long value) : base(value) { }
 }
 
-[Alias("Orders.ClientId.V1"), GenerateSerializer, Immutable]
-public sealed record ClientId : TenantKeyValueObject<ClientId>
-{
-    public static Result<ClientId> Create(string? value, string? tenantId, string propertyName = nameof(ClientId))
-    {
-        return Result.NotNullOrWhitespace(value, propertyName)
-            .IsTenantKey(tenantId, propertyName)
-            .Map(validatedValue => new ClientId(validatedValue));
-    }
-    public static Result<ClientId> Create(string? value, string? tenantId, PropertyPath propertyPath, string member)
-    {
-        return Result.NotNullOrWhitespace(value, propertyPath, member)
-            .IsTenantKey(tenantId, propertyPath, member)
-            .Map(validatedValue => new ClientId(validatedValue));
-    }
-
-    private ClientId(string value) : base(value) { }
-}
-
 [Alias("Orders.ServiceRequestTypeId.V1"), GenerateSerializer, Immutable]
 public sealed record ServiceRequestTypeId : TenantKeyValueObject<ServiceRequestTypeId>
 {
@@ -577,45 +558,6 @@ public sealed record DueDate : DateOnlyValueObject<DueDate>
     private DueDate(DateOnly value) : base(value) { }
 }
 
-[Alias("Orders.UserId.V1"), GenerateSerializer, Immutable]
-public sealed record UserId : TenantKeyValueObject<UserId>
-{
-    public static Result<UserId> Create(string? value, string? tenantId, string propertyName = nameof(UserId))
-    {
-        return Result.NotNullOrWhitespace(value, propertyName)
-            .IsTenantGuidKey(tenantId, propertyName)
-            .Map(validatedValue => new UserId(validatedValue));
-    }
-    public static Result<UserId> Create(string? value, string? tenantId, PropertyPath propertyPath, string member)
-    {
-        return Result.NotNullOrWhitespace(value, propertyPath, member)
-            .IsTenantGuidKey(tenantId, propertyPath, member)
-            .Map(validatedValue => new UserId(validatedValue));
-    }
-
-    private UserId(string value) : base(value) { }
-}
-
-/// <summary>A user's email address, such as the address a notice is sent to.</summary>
-[Alias("Orders.EmailAddress.V1"), GenerateSerializer, Immutable]
-public sealed record EmailAddress : StringValueObject<EmailAddress>
-{
-    public static Result<EmailAddress> Create(string? value, string propertyName = nameof(EmailAddress))
-    {
-        return Result.NotNullOrWhitespace(value, propertyName)
-            .IsEmail(propertyName)
-            .Map(validatedValue => new EmailAddress(validatedValue));
-    }
-    public static Result<EmailAddress> Create(string? value, PropertyPath propertyPath, string member)
-    {
-        return Result.NotNullOrWhitespace(value, propertyPath, member)
-            .IsEmail(propertyPath, member)
-            .Map(validatedValue => new EmailAddress(validatedValue));
-    }
-
-    private EmailAddress(string value) : base(value) { }
-}
-
 /// <summary>The subject of an email the app sends, such as a notice.</summary>
 [Alias("Orders.EmailSubject.V1"), GenerateSerializer, Immutable]
 public sealed record EmailSubject : StringValueObject<EmailSubject>
@@ -1053,26 +995,6 @@ public sealed record DescriptionOfWorkHtml : StringValueObject<DescriptionOfWork
     ];
 
     private DescriptionOfWorkHtml(string value) : base(value) { }
-}
-
-/// <summary>A vendor, such as an appraisal firm, that the AMC assigns orders to; it belongs to the AMC's tenant.</summary>
-[Alias("Orders.VendorId.V1"), GenerateSerializer, Immutable]
-public sealed record VendorId : TenantKeyValueObject<VendorId>
-{
-    public static Result<VendorId> Create(string? value, string? tenantId, string propertyName = nameof(VendorId))
-    {
-        return Result.NotNullOrWhitespace(value, propertyName)
-            .IsTenantKey(tenantId, propertyName)
-            .Map(validatedValue => new VendorId(validatedValue));
-    }
-    public static Result<VendorId> Create(string? value, string? tenantId, PropertyPath propertyPath, string member)
-    {
-        return Result.NotNullOrWhitespace(value, propertyPath, member)
-            .IsTenantKey(tenantId, propertyPath, member)
-            .Map(validatedValue => new VendorId(validatedValue));
-    }
-
-    private VendorId(string value) : base(value) { }
 }
 
 /// <summary>The fee the AMC pays the vendor for an order, in dollars and cents.</summary>

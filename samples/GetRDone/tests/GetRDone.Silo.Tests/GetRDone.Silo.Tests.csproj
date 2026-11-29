@@ -21,6 +21,8 @@
 
   <ItemGroup>
 	<ProjectReference Include="..\..\src\GetRDone.Silo\GetRDone.Silo.csproj" />
+	<!-- Hosts a test silo with the organizations' grains, so like GetRDone.Silo it registers the referenced type-mapped types. -->
+	<ProjectReference Include="$(ContinuumSrc)Core.SourceGenerators\Continuum.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

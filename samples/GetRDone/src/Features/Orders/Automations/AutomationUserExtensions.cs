@@ -1,4 +1,4 @@
-using GetRDone.Orders.Abstractions;
+using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
 

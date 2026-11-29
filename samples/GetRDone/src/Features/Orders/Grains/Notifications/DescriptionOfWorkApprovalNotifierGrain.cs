@@ -8,6 +8,7 @@ using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
 

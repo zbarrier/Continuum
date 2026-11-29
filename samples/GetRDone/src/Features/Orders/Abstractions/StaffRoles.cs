@@ -1,3 +1,5 @@
+using GetRDone.SharedKernel;
+
 namespace GetRDone.Orders.Abstractions;
 
 /// <summary>
@@ -10,10 +12,10 @@ public static class StaffRoles
     public const string Reviewer = "amc-reviewer";
 
     /// <summary>The Client Services Director, such as Scott Riggsbee, who assigns new orders.</summary>
-    public const string ClientServicesDirector = "amc-client-services-director";
+    public const string ClientServicesDirector = UserRoles.ClientServicesDirector;
 
     /// <summary>The tenant's administrator, who may do anything the Client Services Director may.</summary>
-    public const string TenantAdmin = "tenant-admin";
+    public const string TenantAdmin = UserRoles.TenantAdmin;
 
     /// <summary>Every staff role, comma-separated for <c>[Authorize(Roles = ...)]</c>.</summary>
     public const string AnyStaff = Coordinator + "," + Reviewer + "," + ClientServicesDirector + "," + TenantAdmin;

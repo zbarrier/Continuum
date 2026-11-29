@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<Nullable>enable</Nullable>
+	<IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<PackageReference Include="coverlet.collector" Version="10.1.1">
+	  <PrivateAssets>all</PrivateAssets>
+	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+	</PackageReference>
+	<PackageReference Include="ManagedCode.Orleans.Identity.Server" Version="10.4.6" />
+	<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+	<PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+	<PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\..\..\..\src\Features\Organizations\Grains\GetRDone.Organizations.Grains.csproj" />
+	<ProjectReference Include="$(ContinuumSrc)Domain.Orleans.TestHarness\Continuum.Domain.Orleans.TestHarness.csproj" />
+	<!-- Hosts a test silo, so like GetRDone.Silo it registers the referenced type-mapped types before the mappers are built. -->
+	<ProjectReference Include="$(ContinuumSrc)Core.SourceGenerators\Continuum.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -5,6 +5,7 @@ using Continuum.CSharpFunctionalExtensions;
 
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.SharedKernel;
 
 namespace GetRDone.Orders.Grains.OrderAggregate;
 

@@ -10,6 +10,7 @@ using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Grains.OrderAggregate;
 using GetRDone.Orders.Grains.Tests.Data;
+using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
 

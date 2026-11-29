@@ -16,6 +16,7 @@
     <ProjectReference Include="$(ContinuumSrc)CSharpFunctionalExtensions.Orleans\Continuum.CSharpFunctionalExtensions.Orleans.csproj" />
     <ProjectReference Include="$(ContinuumSrc)CSharpFunctionalExtensions.Validators.US\Continuum.CSharpFunctionalExtensions.Validators.US.csproj" />
     <ProjectReference Include="$(ContinuumSrc)Core.SourceGenerators\Continuum.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\..\GetRDone.SharedKernel\GetRDone.SharedKernel.csproj" />
   </ItemGroup>
 
 </Project>

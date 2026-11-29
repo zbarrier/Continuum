@@ -17,6 +17,7 @@
 	<ProjectReference Include="$(ContinuumSrc)Streaming.Orleans.KurrentDB.StreamProvider\Continuum.Streaming.Orleans.KurrentDB.StreamProvider.csproj" />
 	<ProjectReference Include="$(ContinuumSrc)Core.SourceGenerators\Continuum.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 	<ProjectReference Include="..\Features\Orders\Grains\GetRDone.Orders.Grains.csproj" />
+	<ProjectReference Include="..\Features\Organizations\Grains\GetRDone.Organizations.Grains.csproj" />
 	<ProjectReference Include="..\GetRDone.ServiceDefaults\GetRDone.ServiceDefaults.csproj" />
   </ItemGroup>
 

@@ -4,6 +4,7 @@ using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
+using GetRDone.SharedKernel;
 
 namespace GetRDone.Orders.Grains.OrderAggregate;
 

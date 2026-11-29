@@ -30,35 +30,35 @@ public static class IdentitySeeder
     public const string AveryAdminUserId = "7d4a9e63-0f5b-4c8d-9e3a-4b6c8d0f2e35";
 
     /// <summary>The service account the Order Number Assigner automation runs as.</summary>
-    /// <remarks>The worker signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The worker signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string OrderNumberAssignerUserId = "0a1b2c01-5d3e-4f7a-8b9c-1d2e3f4a5b6c";
 
     /// <summary>The service account the New Order Notifier automation runs as.</summary>
-    /// <remarks>The worker signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The worker signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string NewOrderNotifierUserId = "0a1b2c02-6e4f-4a8b-9c0d-2e3f4a5b6c7d";
 
     /// <summary>The service account the Document Request Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string DocumentRequestNotifierUserId = "0a1b2c03-7f5a-4b9c-8d1e-3f4a5b6c7d8e";
 
     /// <summary>The service account the Description of Work Approval Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string DescriptionOfWorkApprovalNotifierUserId = "0a1b2c04-8a6b-4c0d-9e2f-4a5b6c7d8e9f";
 
     /// <summary>The service account the Description of Work Approved Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string DescriptionOfWorkApprovedNotifierUserId = "0a1b2c05-9b7c-4d1e-8f3a-5b6c7d8e9f0a";
 
     /// <summary>The service account the Vendor Assignment Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string VendorAssignmentNotifierUserId = "0a1b2c06-ac8d-4e2f-9a4b-6c7d8e9f0a1b";
 
     /// <summary>The service account the Report Delivered Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string ReportDeliveredNotifierUserId = "0a1b2c07-bd9e-4f3a-8b5c-7d8e9f0a1b2c";
 
     /// <summary>The service account the Order Shipped Notifier automation runs as.</summary>
-    /// <remarks>The silo signs the automation in with the same ID (GetRDone.Orders.Abstractions.AutomationUser); keep them in sync.</remarks>
+    /// <remarks>The silo signs the automation in with the same ID (GetRDone.SharedKernel.AutomationUser); keep them in sync.</remarks>
     public const string OrderShippedNotifierUserId = "0a1b2c08-ce0f-4a4b-9c6d-8e9f0a1b2c3d";
 
     /// <summary>Mike Miller of Miller Valuation Group, the vendor Elliott &amp; Company assigns orders to in the event model.</summary>
