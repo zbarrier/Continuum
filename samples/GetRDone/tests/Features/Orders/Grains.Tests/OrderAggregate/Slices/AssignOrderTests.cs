@@ -119,6 +119,42 @@ public sealed class AssignOrderTests
         });
     }
 
+    [Theory]
+    [InlineData(nameof(RequestedByUsers.Director1), nameof(RequestedByUsers.Manager1))]
+    [InlineData(nameof(RequestedByUsers.Director1), nameof(RequestedByUsers.Specialist1))]
+    [InlineData(nameof(RequestedByUsers.Manager1), nameof(RequestedByUsers.Specialist1))]
+    [InlineData(nameof(RequestedByUsers.TenantAdmin1), nameof(RequestedByUsers.Director1))]
+    public async Task Assign_LetsTheAssignerAssignTheOrderToStaffRankedBelowThem(string assignerName, string assigneeName)
+    {
+        var assigner = User(assignerName);
+        var assignee = User(assigneeName);
+        GivenSignedIn(assigner);
+        await GivenSubmitted();
+
+        await When(() => Order.AssignOrderAsync(new AssignOrderCommand(assignee.GetTenantUserId())));
+
+        Then<AssignOrderResponse>(response =>
+        {
+            var recorded = Assert.IsType<OrderAssigned>(SingleEvent(response.Changes));
+            Assert.Equivalent(OrderAssigned(GrainId, assignee, assigner, recorded.OccurredAt), recorded, strict: true);
+        });
+    }
+
+    [Theory]
+    [InlineData(nameof(RequestedByUsers.Manager1), nameof(RequestedByUsers.Director1))]
+    [InlineData(nameof(RequestedByUsers.Manager1), nameof(RequestedByUsers.Manager2))]
+    [InlineData(nameof(RequestedByUsers.Director1), nameof(RequestedByUsers.Director2))]
+    [InlineData(nameof(RequestedByUsers.Director1), nameof(RequestedByUsers.TenantAdmin1))]
+    public async Task Assign_RejectsAnAssigneeRankedTheSameAsOrAboveTheAssigner(string assignerName, string assigneeName)
+    {
+        GivenSignedIn(User(assignerName));
+        await GivenSubmitted();
+
+        await When(() => Order.AssignOrderAsync(new AssignOrderCommand(User(assigneeName).GetTenantUserId())));
+
+        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+    }
+
     [Fact]
     public async Task Assign_LetsAnOrderWithItsNumberBeAssigned()
     {
@@ -231,7 +267,12 @@ public sealed class AssignOrderTests
 
     private static ClaimsPrincipal User(string name) => name switch
     {
+        nameof(RequestedByUsers.Director1) => RequestedByUsers.Director1,
+        nameof(RequestedByUsers.Director2) => RequestedByUsers.Director2,
+        nameof(RequestedByUsers.Manager1) => RequestedByUsers.Manager1,
+        nameof(RequestedByUsers.Manager2) => RequestedByUsers.Manager2,
         nameof(RequestedByUsers.Specialist1) => RequestedByUsers.Specialist1,
+        nameof(RequestedByUsers.TenantAdmin1) => RequestedByUsers.TenantAdmin1,
         nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };

@@ -1,9 +1,10 @@
 @* The staff order page (event model chapters 2 to 4, Order screens): the OrderDetails read model, with the actions the
-   signed-in user can take, such as requesting documents from the client, writing the description of work for the client to
-   approve, assigning the approved order to a vendor and shipping the delivered report to the client. It shows the vendor's
-   inspection and delivered report. Each document and the report link to their download (OrderDocumentDownloads). The
-   description of work is HTML from the rich text editor; it is sanitized again before it is shown. OrderDetails is a
-   projection, so after an action the page waits for it to show the change. *@
+   signed-in user can take, such as assigning the submitted order to themselves or, with the Assign to picker (filled from
+   UserDirectory), to staff ranked below them, requesting documents from the client, writing the description of work for
+   the client to approve, assigning the approved order to a vendor and shipping the delivered report to the client. It
+   shows the vendor's inspection and delivered report. Each document and the report link to their download
+   (OrderDocumentDownloads). The description of work is HTML from the rich text editor; it is sanitized again before it is
+   shown. OrderDetails is a projection, so after an action the page waits for it to show the change. *@
 @page "/staff/orders/{OrderGuid:guid}"
 @attribute [Authorize(Roles = StaffRoles.AnyStaff)]
 @using Continuum.CSharpFunctionalExtensions
@@ -115,6 +116,19 @@
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="@(() => ShipAsync(deliveredReport))">Mark shipped</MudButton>
                     }
                 </MudStack>
+
+                @if (details.AllowedActions.HasFlag(OrderActions.Assign) && _assignableStaff.Length > 0)
+                {
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-4">
+                        <MudSelect T="UserDirectoryEntry" Label="Assign to" @bind-Value="_assignee" ToStringFunc="@AssigneeName" Style="min-width: 280px">
+                            @foreach (var staff in _assignableStaff)
+                            {
+                                <MudSelectItem Value="staff">@AssigneeName(staff)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(_busy || _assignee is null)" OnClick="AssignAsync">Assign</MudButton>
+                    </MudStack>
+                }
 
                 @if (_assigningVendor)
                 {
@@ -268,6 +282,8 @@
     private string _orderId = "";
     private string _tenantUserId = "";
     private OrderDetails? _details;
+    private UserDirectoryEntry[] _assignableStaff = [];
+    private UserDirectoryEntry? _assignee;
     private bool _requesting;
     private DocumentType[] _documentTypes = [];
     private DocumentType? _requestDocumentType;
@@ -360,6 +376,10 @@
                 return;
             }
             _details = result.Value;
+            if (_details.AllowedActions.HasFlag(OrderActions.Assign))
+            {
+                await LoadAssignableStaffAsync(tenantId, user);
+            }
         }
         catch (Exception ex)
         {
@@ -375,6 +395,32 @@
     private Task AssignToMeAsync()
         => RunAsync(async order => (await order.AssignOrderAsync(new AssignOrderCommand(_tenantUserId))).Map(_ => true),
             details => details.Status == StaffOrderStatus.Assigned);
+
+    private Task AssignAsync()
+        => RunAsync(async order => (await order.AssignOrderAsync(new AssignOrderCommand(_assignee?.UserId ?? ""))).Map(_ => true),
+            details => details.Status == StaffOrderStatus.Assigned);
+
+    /// <summary>
+    ///     Fills the Assign to picker with the tenant's staff from UserDirectory whom the signed-in user may assign to
+    ///     (<see cref="StaffRoles.MayAssignTo"/>): themselves first, then by rank and name. The order grain checks again.
+    /// </summary>
+    private async Task LoadAssignableStaffAsync(string tenantId, ClaimsPrincipal user)
+    {
+        _assignee = null;
+        string[] roles = [.. UserRoles.All.Where(user.IsInRole)];
+        var users = await ClusterClient.GetUserDirectoryGrain(tenantId).GetUsersAsync();
+        _assignableStaff = users
+            .Where(staff => staff is { ClientId: null, VendorId: null } && !staff.Roles.Contains(UserRoles.Automation)
+                && StaffRoles.MayAssignTo(_tenantUserId, roles, staff.UserId, staff.Roles))
+            .OrderByDescending(staff => staff.UserId == _tenantUserId)
+            .ThenByDescending(staff => StaffRoles.Rank(staff.Roles))
+            .ThenBy(staff => staff.DisplayName, StringComparer.CurrentCulture)
+            .ToArray();
+    }
+
+    private string AssigneeName(UserDirectoryEntry? staff) => staff is null
+        ? ""
+        : staff.UserId == _tenantUserId ? $"{staff.DisplayName} (me)" : $"{staff.DisplayName} ({staff.Title})";
 
     private Task AcknowledgeAsync()
         => RunAsync(async order => (await order.AcknowledgeOrderAsync()).Map(_ => true),

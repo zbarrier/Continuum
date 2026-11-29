@@ -29,7 +29,7 @@ public sealed partial class OrderGrain
                     () => State.Status == OrderStatus.Draft
                         ? RequestErrors.NewFailedPrecondition("The order has not been submitted.")
                         : RequestErrors.NewFailedPrecondition("The order is already assigned."))
-                .Bind(() => _permissions.CanBeAssignedOrderAsync(assignedTo!))
+                .Bind(() => _permissions.CanBeAssignedOrderAsync(this.GetCurrentUser(), initiatedBy!, assignedTo!))
                 .BindWithStreamTransaction(this, transaction => transaction.Apply(new OrderAssigned
                 {
                     OrderId = orderId!,

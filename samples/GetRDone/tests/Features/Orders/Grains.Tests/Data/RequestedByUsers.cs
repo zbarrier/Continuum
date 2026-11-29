@@ -48,6 +48,19 @@ public static class RequestedByUsers
         "d3a7c1e5-8b2f-4d6a-9c0e-5f1b3d7a9c26", "priyaShah", "Priya", "Shah", "priya.shah@summitvaluation.example",
         UserRoles.ClientServicesManager);
 
+    /// <summary>
+    ///     Riley Chen, the AMC's other Client Services Director, ranked the same as Tommy Jones. The ID sorts after his so he
+    ///     stays the first Director in the user directory, who is told about new orders.
+    /// </summary>
+    public static ClaimsPrincipal Director2 { get; } = CreateUser(
+        "f1c3e5a7-9b2d-4f6a-8c0e-3d5b7f9a1c62", "rileyChen", "Riley", "Chen", "riley.chen@summitvaluation.example",
+        UserRoles.ClientServicesDirector);
+
+    /// <summary>Morgan Ellis, the AMC's other Client Services Manager, ranked the same as Priya Shah.</summary>
+    public static ClaimsPrincipal Manager2 { get; } = CreateUser(
+        "5e7a9c1b-3d5f-4b8a-a2c4-6e8f0b2d4a97", "morganEllis", "Morgan", "Ellis", "morgan.ellis@summitvaluation.example",
+        UserRoles.ClientServicesManager);
+
     /// <summary>Maria Lopez, an AMC Client Service Specialist, who works on the orders assigned to her but can't assign them.</summary>
     public static ClaimsPrincipal Specialist1 { get; } = CreateUser(
         "b6d1e8f3-2a4c-4e7b-9d05-7c3a1f9e2b48", "mariaLopez", "Maria", "Lopez", "maria.lopez@summitvaluation.example",

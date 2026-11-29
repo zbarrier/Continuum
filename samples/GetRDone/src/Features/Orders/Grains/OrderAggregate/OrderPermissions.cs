@@ -38,8 +38,13 @@ public interface IOrderPermissions
     /// <summary>Only the Client Services Director or Manager or the tenant admin assigns orders.</summary>
     Result CanAssignOrder(ClaimsPrincipal user);
 
-    /// <summary>Orders are assigned only to the AMC's staff: the tenant's users, other than its automation accounts.</summary>
-    Task<Result> CanBeAssignedOrderAsync(UserId assigneeId);
+    /// <summary>
+    ///     Orders are assigned only to the AMC's staff (the tenant's users, other than its automation accounts), and only to
+    ///     the assigner or staff ranked below them; the Tenant Admin assigns to any staff (<see cref="StaffRoles.MayAssignTo"/>).
+    ///     The assigner's roles come from their claims, as for <see cref="CanAssignOrder"/>, and the assignee's from their
+    ///     grain.
+    /// </summary>
+    Task<Result> CanBeAssignedOrderAsync(ClaimsPrincipal assigner, UserId assignerId, UserId assigneeId);
 
     /// <summary>Only the staff member the order is assigned to acknowledges it.</summary>
     Result CanAcknowledgeOrder(UserId userId, OrderState order);
@@ -159,10 +164,26 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                 "Only the Client Services Director or Manager or the tenant admin can assign orders."));
 
-    public Task<Result> CanBeAssignedOrderAsync(UserId assigneeId)
-        => CheckUserAsync((string)assigneeId,
-            user => user.OrganizationKind == OrganizationKind.Tenant && !user.Roles.Contains(UserRoles.Automation),
-            () => RequestErrors.NewInvalidArg("Orders can only be assigned to the AMC's staff."));
+    public async Task<Result> CanBeAssignedOrderAsync(ClaimsPrincipal assigner, UserId assignerId, UserId assigneeId)
+    {
+        var assignee = await grainFactory.GetGrain<IUserGrain>((string)assigneeId).GetUserAsync();
+        if (assignee.IsFailure && assignee.Error.Code != ErrorCodes.NotFound)
+        {
+            return Result.Failure(assignee.Error);
+        }
+        if (assignee.IsFailure
+            || assignee.Value.OrganizationKind != OrganizationKind.Tenant
+            || assignee.Value.Roles.Contains(UserRoles.Automation))
+        {
+            return Result.Failure(RequestErrors.NewInvalidArg("Orders can only be assigned to the AMC's staff."));
+        }
+
+        var assignerRoles = UserRoles.All.Where(role => assigner.IsInAnyRole([role])).ToArray();
+        return StaffRoles.MayAssignTo((string)assignerId, assignerRoles, (string)assigneeId, assignee.Value.Roles)
+            ? Result.Success()
+            : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
+                "You can only assign orders to yourself or to staff ranked below you."));
+    }
 
     public Result CanAcknowledgeOrder(UserId userId, OrderState order)
         => order.AssignedTo is null || order.AssignedTo == (string)userId

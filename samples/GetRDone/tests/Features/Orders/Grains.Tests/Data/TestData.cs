@@ -86,6 +86,12 @@ public static class TestData
     public static UserDirectoryEntry Manager1 { get; } = DirectoryEntry(
         RequestedByUsers.Manager1, "Client Services Manager", TenantName, UserRoles.ClientServicesManager);
 
+    public static UserDirectoryEntry Director2 { get; } = DirectoryEntry(
+        RequestedByUsers.Director2, "Client Services Director", TenantName, UserRoles.ClientServicesDirector);
+
+    public static UserDirectoryEntry Manager2 { get; } = DirectoryEntry(
+        RequestedByUsers.Manager2, "Client Services Manager", TenantName, UserRoles.ClientServicesManager);
+
     public static UserDirectoryEntry Specialist1 { get; } = DirectoryEntry(
         RequestedByUsers.Specialist1, "Client Service Specialist", TenantName, UserRoles.ClientServiceSpecialist);
 
@@ -118,7 +124,7 @@ public static class TestData
     public static UserDirectoryEntry[] Users { get; } =
     [
         ClientUser1, ClientUser2, CreditApprover1, OtherCreditApprover1, ChiefLendingOfficer1, Director1, Manager1, Specialist1,
-        TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2, OtherVendorUser1
+        Director2, Manager2, TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2, OtherVendorUser1
     ];
 
     public static FeePanelVendor[] Vendors { get; } = [RidgeAppraisalGroup, CedarPointAppraisals];
