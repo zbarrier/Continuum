@@ -23,8 +23,8 @@ public static class ReadModelGrainFactoryExtensions
     public static IUserDirectoryGrain GetUserDirectoryGrain(this IGrainFactory grainFactory, string? tenantId)
         => grainFactory.GetGrain<IUserDirectoryGrain>(TenantKey.Create(tenantId, DefaultKey));
 
-    public static IAssignableVendorsGrain GetAssignableVendorsGrain(this IGrainFactory grainFactory, string? tenantId)
-        => grainFactory.GetGrain<IAssignableVendorsGrain>(TenantKey.Create(tenantId, DefaultKey));
+    public static IFeePanelGrain GetFeePanelGrain(this IGrainFactory grainFactory, string? tenantId)
+        => grainFactory.GetGrain<IFeePanelGrain>(TenantKey.Create(tenantId, DefaultKey));
 
     /// <summary>Gets the drafts of one client user, keyed by their tenant user ID <c>{TenantId}|{UserGuid}</c>.</summary>
     public static IClientOrderDraftsGrain GetClientOrderDraftsGrain(this IGrainFactory grainFactory, string tenantUserId)

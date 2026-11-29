@@ -8,6 +8,7 @@ using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
 using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -82,13 +83,18 @@ public sealed partial class DescriptionOfWorkApprovedNotifierGrain : Grain, IDes
 
     private async Task SendNoticeAsync(string tenantId, string orderId, DescriptionOfWorkApproved approved)
     {
-        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var recipient = users.FirstOrDefault(user => user.UserId == approved.AssignedToUserId);
-        if (recipient is null)
+        var user = await GrainFactory.GetGrain<IUserGrain>(approved.AssignedToUserId).GetUserAsync();
+        if (user.IsFailure)
         {
-            LogNoRecipient(orderId, approved.AssignedToUserId);
+            if (user.Error.Code == ErrorCodes.NotFound)
+            {
+                LogNoRecipient(orderId, approved.AssignedToUserId);
+                return;
+            }
+            HandleFailure(orderId, user.Error);
             return;
         }
+        var recipient = user.Value;
         if (EmailAddress.Create(recipient.Email).IsFailure)
         {
             LogInvalidRecipientEmail(orderId, recipient.UserId);
@@ -107,6 +113,7 @@ public sealed partial class DescriptionOfWorkApprovedNotifierGrain : Grain, IDes
             return;
         }
 
+        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
         var approverName = users.FirstOrDefault(user => user.UserId == approved.InitiatedBy)?.DisplayName ?? "The client";
         var subject = approved.OrderNumber is { } orderNumber
             ? $"Order {orderNumber}: the description of work was approved"
@@ -152,7 +159,7 @@ public sealed partial class DescriptionOfWorkApprovedNotifierGrain : Grain, IDes
     [LoggerMessage(Level = LogLevel.Error, Message = "The Description of Work Approved Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the approved description of work of order {OrderId}: user {RecipientUserId} is not in the user directory.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the approved description of work of order {OrderId}: user {RecipientUserId} was not found.")]
     private partial void LogNoRecipient(string orderId, string recipientUserId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the approved description of work of order {OrderId}: user {RecipientUserId} has no valid email address.")]

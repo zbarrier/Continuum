@@ -36,8 +36,7 @@ public sealed class OrdersSiloConfigurator : ISiloConfigurator
         siloBuilder.Services.AddSingleton<IEmailSender>(services => services.GetRequiredService<RecordingEmailSender>());
         siloBuilder.Services.Configure<NotificationOptions>(options => options.WebBaseUrl = TestData.WebBaseUrl);
 
-        // The query grains' RavenDB read models. The container starts only when a test needs it; those tests await
-        // RavenDBTestServer.GetStoreAsync before calling the grains, so this never waits for it to start.
+        // The query grains' RavenDB read models. OrdersCluster starts the database before the silo, so this never waits for it.
         siloBuilder.Services.AddSingleton(_ => RavenDBTestServer.OpenSiloStoreAsync().GetAwaiter().GetResult());
 
         // Memory streams stand in for the KurrentDB stream providers, so the tests produce the events they would deliver.
@@ -71,6 +70,16 @@ public sealed class OrdersCluster : IAsyncLifetime
         ? silo.SiloHost.Services.GetRequiredService<RecordingEmailSender>()
         : throw new InvalidOperationException("The test cluster's primary silo is not running in this process.");
 
-    public async ValueTask InitializeAsync() => await Cluster.DeployAsync();
+    /// <summary>
+    ///     Starts the RavenDB read models database first, which projects the <see cref="TestOrganizations"/> into the user
+    ///     directory and fee panel, then the cluster, where it registers them.
+    /// </summary>
+    public async ValueTask InitializeAsync()
+    {
+        await RavenDBTestServer.GetStoreAsync();
+        await Cluster.DeployAsync();
+        await TestOrganizations.RegisterAsync(Cluster.GrainFactory);
+    }
+
     public async ValueTask DisposeAsync() => await Cluster.StopAllSilosAsync();
 }

@@ -1,3 +1,4 @@
+using GetRDone.Orders.Grains.Tests.Data;
 using GetRDone.Orders.Projections.RavenDB;
 
 using Raven.Client.Documents;
@@ -11,7 +12,8 @@ namespace GetRDone.Orders.Grains.Tests;
 
 /// <summary>
 ///     The RavenDB read models database of the tests, in a container started the first time a test asks for it and shared
-///     by every test of the run (Testcontainers removes it when the run ends). Tests that use it share its data, so each
+///     by every test of the run (Testcontainers removes it when the run ends), with the test tenant's
+///     <see cref="TestOrganizations"/> in its user directory and fee panel. Tests that use it share its data, so each
 ///     checks only the orders it projects.
 /// </summary>
 public static class RavenDBTestServer
@@ -57,6 +59,7 @@ public static class RavenDBTestServer
         var store = new DocumentStore { Urls = [container.GetConnectionString()], Database = "readmodels" }.Initialize();
         await store.Maintenance.Server.SendAsync(new CreateDatabaseOperation(new DatabaseRecord(store.Database)));
         await OrderProjectionIndexes.CreateAsync(store);
+        await TestOrganizations.ProjectAsync(store);
         return store;
     }
 }

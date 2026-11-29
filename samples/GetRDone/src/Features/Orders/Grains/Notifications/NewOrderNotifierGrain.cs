@@ -91,7 +91,7 @@ public sealed partial class NewOrderNotifierGrain : Grain, INewOrderNotifierGrai
     private async Task SendNoticeAsync(string tenantId, string orderId, OrderNumberAssigned assigned)
     {
         var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var recipient = users.FirstOrDefault(user => user.Title == UserDirectoryEntry.ClientServicesDirectorTitle);
+        var recipient = users.FirstOrDefault(user => user.Roles.Contains(UserRoles.ClientServicesDirector));
         if (recipient is null)
         {
             LogNoRecipient(orderId, assigned.OrderNumber, tenantId);
@@ -144,7 +144,7 @@ public sealed partial class NewOrderNotifierGrain : Grain, INewOrderNotifierGrai
     [LoggerMessage(Level = LogLevel.Error, Message = "The New Order Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No new order notice was sent for order {OrderId} ({OrderNumber}): tenant {TenantId} has no one titled Client Services Director.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "No new order notice was sent for order {OrderId} ({OrderNumber}): tenant {TenantId} has no Client Services Director in its user directory.")]
     private partial void LogNoRecipient(string orderId, long orderNumber, string tenantId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No new order notice was sent for order {OrderId} ({OrderNumber}): user {RecipientUserId} has no valid email address.")]

@@ -7,7 +7,7 @@ using Continuum.Streaming;
 using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
-using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
 using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -84,13 +84,18 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
     private async Task SendNoticeAsync(string tenantId, string orderId, DescriptionOfWorkSubmitted submitted)
     {
         var version = submitted.DescriptionOfWorkVersion;
-        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var recipient = users.FirstOrDefault(user => user.UserId == submitted.ApproverUserId);
-        if (recipient is null)
+        var user = await GrainFactory.GetGrain<IUserGrain>(submitted.ApproverUserId).GetUserAsync();
+        if (user.IsFailure)
         {
-            LogNoRecipient(orderId, version, submitted.ApproverUserId);
+            if (user.Error.Code == ErrorCodes.NotFound)
+            {
+                LogNoRecipient(orderId, version, submitted.ApproverUserId);
+                return;
+            }
+            HandleFailure(orderId, version, user.Error);
             return;
         }
+        var recipient = user.Value;
         if (EmailAddress.Create(recipient.Email).IsFailure)
         {
             LogInvalidRecipientEmail(orderId, version, recipient.UserId);
@@ -155,7 +160,7 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
     [LoggerMessage(Level = LogLevel.Error, Message = "The Description of Work Approval Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: user {RecipientUserId} is not in the user directory.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: user {RecipientUserId} was not found.")]
     private partial void LogNoRecipient(string orderId, int version, string recipientUserId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: user {RecipientUserId} has no valid email address.")]

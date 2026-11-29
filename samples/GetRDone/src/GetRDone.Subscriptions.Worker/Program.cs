@@ -9,7 +9,9 @@ using Continuum.TypeMapping;
 
 using GetRDone.Orders.Automations.IssueOrderNumbers;
 using GetRDone.Orders.Projections.RavenDB;
+using GetRDone.Orders.Projections.RavenDB.FeePanel;
 using GetRDone.Orders.Projections.RavenDB.StaffDashboard;
+using GetRDone.Orders.Projections.RavenDB.UserDirectory;
 using GetRDone.Orders.Projections.RavenDB.VendorDashboard;
 using GetRDone.Subscriptions.Worker.Orders;
 
@@ -53,6 +55,10 @@ builder.Services.AddSingleton<StaffDashboardProjection>();
 AddSubscription(StaffDashboardProjectionSubscription.Info, RavenDBReadModelsConnectionName);
 builder.Services.AddSingleton<VendorDashboardProjection>();
 AddSubscription(VendorDashboardProjectionSubscription.Info, RavenDBReadModelsConnectionName);
+builder.Services.AddSingleton<UserDirectoryProjection>();
+AddSubscription(UserDirectoryProjectionSubscription.Info, RavenDBReadModelsConnectionName);
+builder.Services.AddSingleton<FeePanelProjection>();
+AddSubscription(FeePanelProjectionSubscription.Info, RavenDBReadModelsConnectionName);
 
 var app = builder.Build();
 

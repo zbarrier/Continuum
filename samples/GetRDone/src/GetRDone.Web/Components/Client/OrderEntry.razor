@@ -9,6 +9,7 @@
 @using GetRDone.Orders.Abstractions
 @using GetRDone.Orders.Abstractions.OrderAggregate
 @using GetRDone.Orders.Abstractions.ReadModels
+@using GetRDone.Organizations.Abstractions.UserAggregate
 @using GetRDone.Web.Components.Client.OrderEntryTabs
 @inject IClusterClient ClusterClient
 @inject NavigationManager Navigation
@@ -177,8 +178,8 @@
 
     private async Task<bool> LoadNewOrderAsync()
     {
-        var users = await ClusterClient.GetUserDirectoryGrain(_tenantId).GetUsersAsync();
-        _clientId = users.FirstOrDefault(entry => entry.UserId == _tenantUserId)?.ClientId;
+        var user = await ClusterClient.GetGrain<IUserGrain>(_tenantUserId).GetUserAsync();
+        _clientId = user.IsSuccess && user.Value.OrganizationKind == OrganizationKind.Client ? user.Value.OrganizationId : null;
         if (_clientId is null)
         {
             _error = "Your account is not linked to a client, so you can't order.";

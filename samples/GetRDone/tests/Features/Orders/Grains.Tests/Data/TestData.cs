@@ -8,11 +8,16 @@ using GetRDone.SharedKernel;
 
 namespace GetRDone.Orders.Grains.Tests.Data;
 
-/// <summary>The reference data the tests seed into the read models, independent of the sample's seed data.</summary>
+/// <summary>
+///     The reference data of the tests: the catalogs seeded into the read models, and the organizations and users
+///     <see cref="TestOrganizations"/> registers in the test cluster and projects into the user directory and fee panel.
+/// </summary>
 public static class TestData
 {
     /// <summary>Summit Valuation, the AMC tenant the tests run in.</summary>
     public const string TenantId = "summit";
+
+    public const string TenantName = "Summit Valuation";
 
     /// <summary>A tenant with no seeded data.</summary>
     public const string OtherTenantId = "other";
@@ -24,16 +29,18 @@ public static class TestData
     public const string WebBaseUrl = "https://getrdone.test/";
 
     public const string LakeviewCreditUnionClientId = "summit|9b3e7d21";
+    public const string LakeviewCreditUnionName = "Lakeview Credit Union";
     public const string HarborNationalBankClientId = "summit|2f6a8c14";
+    public const string HarborNationalBankName = "Harbor National Bank";
 
     public const string RidgeAppraisalGroupVendorId = "summit|5e1c9a37";
     public const string CedarPointAppraisalsVendorId = "summit|b8d24f60";
 
-    /// <summary>A vendor ID the test tenant's assignable vendors don't list.</summary>
+    /// <summary>A vendor ID the test tenant never registered.</summary>
     public const string UnknownVendorId = "summit|0f7e3a91";
 
-    public static AssignableVendor RidgeAppraisalGroup { get; } = new(RidgeAppraisalGroupVendorId, "Ridge Appraisal Group", ["NC", "SC"]);
-    public static AssignableVendor CedarPointAppraisals { get; } = new(CedarPointAppraisalsVendorId, "Cedar Point Appraisals", ["NC"]);
+    public static FeePanelVendor RidgeAppraisalGroup { get; } = new(RidgeAppraisalGroupVendorId, "Ridge Appraisal Group", ["NC", "SC"]);
+    public static FeePanelVendor CedarPointAppraisals { get; } = new(CedarPointAppraisalsVendorId, "Cedar Point Appraisals", ["NC"]);
 
     public static IntendedUse Refinance { get; } = new("summit|7a1d0c42", 2, "Refinance");
     public static IntendedUse Purchase { get; } = new("summit|3e8b5f19", 1, "Purchase");
@@ -54,36 +61,37 @@ public static class TestData
         "summit|4b7e1d03", 1, "Commercial Appraisal", [NarrativeAppraisal, RestrictedAppraisal]);
 
     public static UserDirectoryEntry ClientUser1 { get; } = DirectoryEntry(
-        RequestedByUsers.ClientUser1, "Loan Officer", "Lakeview Credit Union", LakeviewCreditUnionClientId);
+        RequestedByUsers.ClientUser1, "Loan Officer", LakeviewCreditUnionName, UserRoles.Client, LakeviewCreditUnionClientId);
 
     public static UserDirectoryEntry ClientUser2 { get; } = DirectoryEntry(
-        RequestedByUsers.ClientUser2, "Loan Processor", "Harbor National Bank", HarborNationalBankClientId);
+        RequestedByUsers.ClientUser2, "Loan Processor", HarborNationalBankName, UserRoles.Client, HarborNationalBankClientId);
 
     /// <summary>Tommy Jones, the test tenant's Client Services Director, who is told about new orders.</summary>
     public static UserDirectoryEntry Director1 { get; } = DirectoryEntry(
-        RequestedByUsers.Director1, UserDirectoryEntry.ClientServicesDirectorTitle, "Summit Valuation", clientId: null);
+        RequestedByUsers.Director1, "Client Services Director", TenantName, UserRoles.ClientServicesDirector);
 
     public static UserDirectoryEntry Coordinator1 { get; } = DirectoryEntry(
-        RequestedByUsers.Coordinator1, "Coordinator", "Summit Valuation", clientId: null);
+        RequestedByUsers.Coordinator1, "Coordinator", TenantName, UserRoles.ClientServiceSpecialist);
 
     public static UserDirectoryEntry TenantAdmin1 { get; } = DirectoryEntry(
-        RequestedByUsers.TenantAdmin1, "Tenant Admin", "Summit Valuation", clientId: null);
+        RequestedByUsers.TenantAdmin1, "Tenant Admin", TenantName, UserRoles.TenantAdmin);
 
     public static UserDirectoryEntry VendorUser1 { get; } = DirectoryEntry(
-        RequestedByUsers.VendorUser1, "Certified Residential Appraiser", "Ridge Appraisal Group", clientId: null,
-        RidgeAppraisalGroupVendorId);
+        RequestedByUsers.VendorUser1, "Certified Residential Appraiser", "Ridge Appraisal Group", UserRoles.Vendor,
+        vendorId: RidgeAppraisalGroupVendorId);
 
     public static UserDirectoryEntry VendorUser2 { get; } = DirectoryEntry(
-        RequestedByUsers.VendorUser2, "Office Manager", "Ridge Appraisal Group", clientId: null, RidgeAppraisalGroupVendorId);
+        RequestedByUsers.VendorUser2, "Office Manager", "Ridge Appraisal Group", UserRoles.Vendor,
+        vendorId: RidgeAppraisalGroupVendorId);
 
     public static UserDirectoryEntry OtherVendorUser1 { get; } = DirectoryEntry(
-        RequestedByUsers.OtherVendorUser1, "Certified General Appraiser", "Cedar Point Appraisals", clientId: null,
-        CedarPointAppraisalsVendorId);
+        RequestedByUsers.OtherVendorUser1, "Certified General Appraiser", "Cedar Point Appraisals", UserRoles.Vendor,
+        vendorId: CedarPointAppraisalsVendorId);
 
-    /// <summary>The Order Number Assigner's account, which acts for the AMC but is not one of its staff.</summary>
+    /// <summary>The Order Number Assigner's account, a tenant user that acts for the AMC but is not one of its staff.</summary>
     public static UserDirectoryEntry OrderNumberAssigner { get; } = new(
         AutomationUser.OrderNumberAssigner.GetTenantUserId(TenantId), AutomationUser.OrderNumberAssigner.DisplayName,
-        UserDirectoryEntry.AutomationTitle, "Summit Valuation", "order-number-assigner@summitvaluation.example", null);
+        "Automation", TenantName, "order-number-assigner@summitvaluation.example", [UserRoles.Automation], null, null);
 
     public static IntendedUse[] IntendedUses { get; } = [Refinance, Purchase];
 
@@ -97,10 +105,10 @@ public static class TestData
         OtherVendorUser1
     ];
 
-    public static AssignableVendor[] Vendors { get; } = [RidgeAppraisalGroup, CedarPointAppraisals];
+    public static FeePanelVendor[] Vendors { get; } = [RidgeAppraisalGroup, CedarPointAppraisals];
 
     private static UserDirectoryEntry DirectoryEntry(
-        ClaimsPrincipal user, string title, string organizationName, string? clientId, string? vendorId = null)
+        ClaimsPrincipal user, string title, string organizationName, string role, string? clientId = null, string? vendorId = null)
         => new(user.GetTenantUserId(), user.Identity!.Name!, title, organizationName, user.FindFirstValue(JwtClaimTypes.Email)!,
-            clientId, vendorId);
+            [role], clientId, vendorId);
 }

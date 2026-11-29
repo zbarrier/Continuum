@@ -1,62 +1,38 @@
-using Continuum.CSharpFunctionalExtensions;
 using Continuum.Orleans.Tenancy;
 
-using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.ReadModels;
-using GetRDone.SharedKernel;
+using GetRDone.Orders.Projections.RavenDB.UserDirectory;
 
 using Microsoft.AspNetCore.Authorization;
 
+using Orleans.Concurrency;
+
+using Raven.Client.Documents;
+
 namespace GetRDone.Orders.Grains.ReadModels;
 
-[Authorize]
+/// <summary>
+///     Reads the tenant's users from the RavenDB documents the Subscriptions Worker's <see cref="UserDirectoryProjection"/>
+///     keeps, by their document ID prefix, so it needs no index and returns all the projection has saved. A stateless worker
+///     keyed <c>{tenantId}|default</c>.
+/// </summary>
+[StatelessWorker]
 [GrainType("userDirectory")]
-public sealed class UserDirectoryGrain(
-    [PersistentState("userDirectory")] IPersistentState<UserDirectoryState> state,
-    IReadModelSeedData seedData)
-    : Grain, IUserDirectoryGrain
+[Authorize]
+public sealed class UserDirectoryGrain(IDocumentStore store) : Grain, IUserDirectoryGrain
 {
-    public override async Task OnActivateAsync(CancellationToken cancellationToken)
+    public async Task<UserDirectoryEntry[]> GetUsersAsync()
     {
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-        if (seedData.GetSeed(tenantId) is { } seed && !state.State.Users.Matches(seed.Users))
+        if (tenantId is null)
         {
-            state.State.Users = seed.Users;
-            await state.WriteStateAsync(cancellationToken);
+            return [];
         }
-        await base.OnActivateAsync(cancellationToken);
+
+        var users = await RavenDBPrefixLoader.LoadAllAsync<UserDirectoryUser>(store, UserDirectoryUser.TenantPrefix(tenantId));
+        return users
+            .Select(user => new UserDirectoryEntry(user.UserId, user.DisplayName, user.Title, user.OrganizationName, user.Email,
+                user.Roles, user.ClientId, user.VendorId))
+            .ToArray();
     }
-
-    public Task<UserDirectoryEntry[]> GetUsersAsync() => Task.FromResult(state.State.Users.ToArray());
-
-    public Task<Result> IsClientUserAsync(UserId userId, ClientId clientId)
-    {
-        var isClientUser = state.State.Users.Any(item =>
-            item.UserId == (string)userId
-            && item.ClientId == (string)clientId);
-
-        return Task.FromResult(isClientUser
-            ? Result.Success()
-            : Result.Failure(RequestErrors.NewNotFound("The user is not a user of the client.")));
-    }
-
-    public Task<Result> IsStaffUserAsync(UserId userId)
-    {
-        var isStaffUser = state.State.Users.Any(item =>
-            item.UserId == (string)userId
-            && item.ClientId is null
-            && item.VendorId is null
-            && item.Title != UserDirectoryEntry.AutomationTitle);
-
-        return Task.FromResult(isStaffUser
-            ? Result.Success()
-            : Result.Failure(RequestErrors.NewNotFound("The user is not one of the AMC's staff.")));
-    }
-}
-
-[GenerateSerializer]
-public sealed class UserDirectoryState
-{
-    [Id(0)]
-    public UserDirectoryEntry[] Users { get; set; } = [];
 }

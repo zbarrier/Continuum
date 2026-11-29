@@ -4,7 +4,8 @@ using System.Security.Claims;
 using Continuum.CSharpFunctionalExtensions;
 
 using GetRDone.Orders.Abstractions;
-using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
+using GetRDone.Organizations.Abstractions.VendorAggregate;
 using GetRDone.SharedKernel;
 
 namespace GetRDone.Orders.Grains.OrderAggregate;
@@ -12,7 +13,8 @@ namespace GetRDone.Orders.Grains.OrderAggregate;
 /// <summary>Decides who may start and change orders.</summary>
 /// <remarks>
 ///     The sample keeps the rules simple: a client user may start an order for their own client, and only the user who
-///     started an order may change it. A full application would check the user's permissions within the tenant.
+///     started an order may change it. A full application would check the user's permissions within the tenant. Who a user
+///     is and whether a vendor is registered come from their grains in the Organizations feature, which are always current.
 /// </remarks>
 public interface IOrderPermissions
 {
@@ -34,7 +36,7 @@ public interface IOrderPermissions
     /// <summary>Only the Client Services Director or the tenant admin assigns orders.</summary>
     Result CanAssignOrder(ClaimsPrincipal user);
 
-    /// <summary>Orders are assigned only to the AMC's staff in the tenant's user directory.</summary>
+    /// <summary>Orders are assigned only to the AMC's staff: the tenant's users, other than its automation accounts.</summary>
     Task<Result> CanBeAssignedOrderAsync(UserId assigneeId);
 
     /// <summary>Only the staff member the order is assigned to acknowledges it.</summary>
@@ -79,7 +81,7 @@ public interface IOrderPermissions
     /// </summary>
     Result CanAssignVendor(ClaimsPrincipal user, UserId userId, OrderState order);
 
-    /// <summary>Orders are assigned only to the vendors on the tenant's list of assignable vendors.</summary>
+    /// <summary>Orders are assigned only to the tenant's registered vendors.</summary>
     Task<Result> CanBeAssignedVendorAsync(VendorId vendorId);
 
     /// <summary>The notice of an assigned order goes only to users of the vendor the order is assigned to.</summary>
@@ -108,9 +110,9 @@ public interface IOrderPermissions
 public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermissions
 {
     public Task<Result> CanStartOrderAsync(UserId userId, ClientId clientId)
-        => grainFactory.GetUserDirectoryGrain(userId.TenantId)
-            .IsClientUserAsync(userId, clientId)
-            .MapError(_ => (Error)RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
+        => CheckUserAsync((string)userId,
+            user => user.OrganizationKind == OrganizationKind.Client && user.OrganizationId == (string)clientId,
+            () => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                 "You can only start orders for your own client."));
 
     public Result CanChangeOrder(UserId userId, OrderState order)
@@ -150,9 +152,9 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
                 "Only the Client Services Director or the tenant admin can assign orders."));
 
     public Task<Result> CanBeAssignedOrderAsync(UserId assigneeId)
-        => grainFactory.GetUserDirectoryGrain(assigneeId.TenantId)
-            .IsStaffUserAsync(assigneeId)
-            .MapError(_ => (Error)RequestErrors.NewInvalidArg("Orders can only be assigned to the AMC's staff."));
+        => CheckUserAsync((string)assigneeId,
+            user => user.OrganizationKind == OrganizationKind.Tenant && !user.Roles.Contains(UserRoles.Automation),
+            () => RequestErrors.NewInvalidArg("Orders can only be assigned to the AMC's staff."));
 
     public Result CanAcknowledgeOrder(UserId userId, OrderState order)
         => order.AssignedTo is null || order.AssignedTo == (string)userId
@@ -208,20 +210,27 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                 "Only the staff member the order is assigned to, the Client Services Director or the tenant admin can assign the order to a vendor."));
 
-    public Task<Result> CanBeAssignedVendorAsync(VendorId vendorId)
-        => grainFactory.GetAssignableVendorsGrain(vendorId.TenantId)
-            .IsAssignableVendorAsync(vendorId)
-            .MapError(_ => (Error)RequestErrors.NewInvalidArg("Orders can only be assigned to the tenant's assignable vendors."));
+    public async Task<Result> CanBeAssignedVendorAsync(VendorId vendorId)
+    {
+        var registered = await grainFactory.GetGrain<IVendorGrain>((string)vendorId).IsRegisteredAsync();
+        return registered.IsFailure && registered.Error.Code == ErrorCodes.NotFound
+            ? Result.Failure(RequestErrors.NewInvalidArg("Orders can only be assigned to the tenant's registered vendors."))
+            : registered;
+    }
 
     public async Task<Result> AreVendorUsersAsync(VendorId vendorId, IReadOnlyCollection<string> userIds)
     {
-        var vendorUsers = (await grainFactory.GetUserDirectoryGrain(vendorId.TenantId).GetUsersAsync())
-            .Where(user => user.VendorId == (string)vendorId)
-            .Select(user => user.UserId)
-            .ToHashSet(StringComparer.Ordinal);
-        return userIds.All(vendorUsers.Contains)
-            ? Result.Success()
-            : Result.Failure(RequestErrors.NewInvalidArg("The notice must go only to users of the vendor the order is assigned to."));
+        var checks = await Task.WhenAll(userIds.Select(userId => CheckUserAsync(userId,
+            user => IsVendorUser(user, (string)vendorId),
+            () => RequestErrors.NewInvalidArg("The notice must go only to users of the vendor the order is assigned to."))));
+        foreach (var check in checks)
+        {
+            if (check.IsFailure)
+            {
+                return check;
+            }
+        }
+        return Result.Success();
     }
 
     public Result CanSendVendorAssignedNotice(UserId userId)
@@ -230,14 +239,14 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                 "Only the Vendor Assignment Notifier can send the notices of orders assigned to vendors."));
 
-    public async Task<Result> CanDoVendorWorkAsync(UserId userId, OrderState order)
+    public Task<Result> CanDoVendorWorkAsync(UserId userId, OrderState order)
     {
-        var user = (await grainFactory.GetUserDirectoryGrain(userId.TenantId).GetUsersAsync())
-            .FirstOrDefault(entry => entry.UserId == (string)userId);
-        return order.VendorAssignment is { } assignment && user?.VendorId == assignment.VendorId
-            ? Result.Success()
-            : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only users of the vendor the order is assigned to can work on it."));
+        static Error Denied() => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
+            "Only users of the vendor the order is assigned to can work on it.");
+
+        return order.VendorAssignment is { } assignment
+            ? CheckUserAsync((string)userId, user => IsVendorUser(user, assignment.VendorId), Denied)
+            : Task.FromResult(Result.Failure(Denied()));
     }
 
     public Result CanSendReportDeliveredNotice(UserId userId)
@@ -260,6 +269,24 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
 
     private static bool IsAutomation(AutomationUser account, UserId userId)
         => userId.TenantId is { } tenantId && (string)userId == account.GetTenantUserId(tenantId);
+
+    /// <summary>
+    ///     Checks who the user is with their grain: fails with <paramref name="denied"/> when they were never added or
+    ///     <paramref name="isAllowed"/> is false. Any other failure is returned as it is, rather than as a permission the
+    ///     user lacks.
+    /// </summary>
+    private async Task<Result> CheckUserAsync(string userId, Func<UserDetails, bool> isAllowed, Func<Error> denied)
+    {
+        var user = await grainFactory.GetGrain<IUserGrain>(userId).GetUserAsync();
+        if (user.IsFailure)
+        {
+            return Result.Failure(user.Error.Code == ErrorCodes.NotFound ? denied() : user.Error);
+        }
+        return isAllowed(user.Value) ? Result.Success() : Result.Failure(denied());
+    }
+
+    private static bool IsVendorUser(UserDetails user, string vendorId)
+        => user.OrganizationKind == OrganizationKind.Vendor && user.OrganizationId == vendorId;
 
     private static bool IsOrderNumberAssigner(UserId userId)
         => userId.TenantId is { } tenantId && (string)userId == AutomationUser.OrderNumberAssigner.GetTenantUserId(tenantId);

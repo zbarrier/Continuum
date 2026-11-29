@@ -120,7 +120,7 @@
                 {
                     <MudPaper Outlined="true" Class="pa-4 mt-4">
                         <MudText Typo="Typo.h6" Class="mb-2">Assign a vendor</MudText>
-                        <MudSelect T="AssignableVendor" Label="Vendor" @bind-Value="_vendor" ToStringFunc="@(vendor => vendor?.Name)">
+                        <MudSelect T="FeePanelVendor" Label="Vendor" @bind-Value="_vendor" ToStringFunc="@(vendor => vendor?.Name)">
                             @foreach (var vendor in _vendors)
                             {
                                 <MudSelectItem Value="vendor">@vendor.Name (licensed in @string.Join(", ", vendor.LicensedStates))</MudSelectItem>
@@ -275,8 +275,8 @@
     private bool _writingDescriptionOfWork;
     private string _descriptionOfWorkHtml = "";
     private bool _assigningVendor;
-    private AssignableVendor[] _vendors = [];
-    private AssignableVendor? _vendor;
+    private FeePanelVendor[] _vendors = [];
+    private FeePanelVendor? _vendor;
     private decimal? _vendorFee;
     private DateTime? _vendorDueDate;
     private decimal? _serviceFee;
@@ -432,7 +432,7 @@
         try
         {
             TenantKey.Split(_orderId, out var tenantId, out _);
-            _vendors = await ClusterClient.GetAssignableVendorsGrain(tenantId).GetVendorsAsync();
+            _vendors = await ClusterClient.GetFeePanelGrain(tenantId).GetVendorsAsync();
             _vendor = null;
             _vendorFee = null;
             _vendorDueDate = null;

@@ -8,6 +8,7 @@ using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
 using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -78,13 +79,18 @@ public sealed partial class ReportDeliveredNotifierGrain : Grain, IReportDeliver
 
     private async Task SendNoticeAsync(string tenantId, string orderId, ReportDelivered delivered)
     {
-        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var recipient = users.FirstOrDefault(user => user.UserId == delivered.AssignedToUserId);
-        if (recipient is null)
+        var user = await GrainFactory.GetGrain<IUserGrain>(delivered.AssignedToUserId).GetUserAsync();
+        if (user.IsFailure)
         {
-            LogNoRecipient(orderId, delivered.AssignedToUserId);
+            if (user.Error.Code == ErrorCodes.NotFound)
+            {
+                LogNoRecipient(orderId, delivered.AssignedToUserId);
+                return;
+            }
+            HandleFailure(orderId, user.Error);
             return;
         }
+        var recipient = user.Value;
         if (EmailAddress.Create(recipient.Email).IsFailure)
         {
             LogInvalidRecipientEmail(orderId, recipient.UserId);
@@ -103,6 +109,7 @@ public sealed partial class ReportDeliveredNotifierGrain : Grain, IReportDeliver
             return;
         }
 
+        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
         var deliverer = users.FirstOrDefault(user => user.UserId == delivered.InitiatedBy);
         var delivererName = deliverer is null ? "The vendor" : $"{deliverer.DisplayName} of {deliverer.OrganizationName}";
         var subject = delivered.OrderNumber is { } orderNumber
@@ -149,7 +156,7 @@ public sealed partial class ReportDeliveredNotifierGrain : Grain, IReportDeliver
     [LoggerMessage(Level = LogLevel.Error, Message = "The Report Delivered Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the delivered report of order {OrderId}: user {RecipientUserId} is not in the user directory.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the delivered report of order {OrderId}: user {RecipientUserId} was not found.")]
     private partial void LogNoRecipient(string orderId, string recipientUserId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the delivered report of order {OrderId}: user {RecipientUserId} has no valid email address.")]

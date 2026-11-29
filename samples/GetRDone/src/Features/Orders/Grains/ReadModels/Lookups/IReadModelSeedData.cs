@@ -17,6 +17,4 @@ public interface IReadModelSeedData
 public sealed record ReadModelSeed(
     IntendedUse[] IntendedUses,
     DocumentType[] DocumentTypes,
-    OrderableService[] OrderableServices,
-    UserDirectoryEntry[] Users,
-    AssignableVendor[] Vendors);
+    OrderableService[] OrderableServices);

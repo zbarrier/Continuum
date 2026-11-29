@@ -8,6 +8,7 @@ using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
 using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -78,13 +79,18 @@ public sealed partial class OrderShippedNotifierGrain : Grain, IOrderShippedNoti
 
     private async Task SendNoticeAsync(string tenantId, string orderId, OrderShipped shipped)
     {
-        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var recipient = users.FirstOrDefault(user => user.UserId == shipped.EnteredByUserId);
-        if (recipient is null)
+        var user = await GrainFactory.GetGrain<IUserGrain>(shipped.EnteredByUserId).GetUserAsync();
+        if (user.IsFailure)
         {
-            LogNoRecipient(orderId, shipped.EnteredByUserId);
+            if (user.Error.Code == ErrorCodes.NotFound)
+            {
+                LogNoRecipient(orderId, shipped.EnteredByUserId);
+                return;
+            }
+            HandleFailure(orderId, user.Error);
             return;
         }
+        var recipient = user.Value;
         if (EmailAddress.Create(recipient.Email).IsFailure)
         {
             LogInvalidRecipientEmail(orderId, recipient.UserId);
@@ -103,6 +109,7 @@ public sealed partial class OrderShippedNotifierGrain : Grain, IOrderShippedNoti
             return;
         }
 
+        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
         var shipper = users.FirstOrDefault(user => user.UserId == shipped.InitiatedBy);
         var amcName = shipper?.OrganizationName ?? "The AMC";
         var subject = shipped.OrderNumber is { } orderNumber
@@ -149,7 +156,7 @@ public sealed partial class OrderShippedNotifierGrain : Grain, IOrderShippedNoti
     [LoggerMessage(Level = LogLevel.Error, Message = "The Order Shipped Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the shipped order {OrderId}: user {RecipientUserId} is not in the user directory.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the shipped order {OrderId}: user {RecipientUserId} was not found.")]
     private partial void LogNoRecipient(string orderId, string recipientUserId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for the shipped order {OrderId}: user {RecipientUserId} has no valid email address.")]

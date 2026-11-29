@@ -15,6 +15,7 @@
 
   <ItemGroup>
 	<ProjectReference Include="..\Abstractions\GetRDone.Orders.Abstractions.csproj" />
+	<ProjectReference Include="..\..\Organizations\Abstractions\GetRDone.Organizations.Abstractions.csproj" />
 	<ProjectReference Include="$(ContinuumSrc)Streaming\Continuum.Streaming.csproj" />
   </ItemGroup>
 

@@ -249,14 +249,15 @@ public sealed class SendVendorAssignedNoticeTests
         Assert.InRange(notice.OccurredAt, before, DateTimeOffset.UtcNow);
         Assert.Equivalent(NoticeSent(GrainId, orderNumber, notice.OccurredAt), notice, strict: true);
         var emails = EmailsAbout(orderNumber).ToList();
-        Assert.Equal([TestData.VendorUser1.Email, TestData.VendorUser2.Email], emails.Select(email => email.To));
+        // The user directory lists the vendor's users in no particular order.
+        Assert.Equivalent(new[] { TestData.VendorUser1.Email, TestData.VendorUser2.Email }, emails.Select(email => email.To), strict: true);
         TenantKey.Split(GrainId, out _, out var orderGuid);
-        var email = emails[0];
+        var email = emails.Single(email => email.To == TestData.VendorUser1.Email);
         Assert.Equal($"New order {orderNumber} from Summit Valuation", email.Subject);
         Assert.Contains("Hi Ryan Brooks,", email.HtmlBody);
         Assert.Contains("Summit Valuation assigned an order to you, due December 4, 2099.", email.HtmlBody);
         Assert.Contains($"<a href=\"https://getrdone.test/vendor/orders/{orderGuid}\">", email.HtmlBody);
-        Assert.Contains("Hi Lena Brooks,", emails[1].HtmlBody);
+        Assert.Contains("Hi Lena Brooks,", emails.Single(email => email.To == TestData.VendorUser2.Email).HtmlBody);
     }
 
     private static long _position;

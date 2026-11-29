@@ -14,6 +14,7 @@
 
   <ItemGroup>
 	<ProjectReference Include="..\Features\Orders\Abstractions\GetRDone.Orders.Abstractions.csproj" />
+	<ProjectReference Include="..\Features\Organizations\Abstractions\GetRDone.Organizations.Abstractions.csproj" />
 	<ProjectReference Include="..\GetRDone.ServiceDefaults\GetRDone.ServiceDefaults.csproj" />
   </ItemGroup>
 

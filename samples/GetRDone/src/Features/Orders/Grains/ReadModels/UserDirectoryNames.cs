@@ -2,7 +2,7 @@ using GetRDone.Orders.Abstractions.ReadModels;
 
 namespace GetRDone.Orders.Grains.ReadModels;
 
-/// <summary>The names of a tenant's users, clients and vendors, from its user directory and its assignable vendors.</summary>
+/// <summary>The names of a tenant's users, clients and vendors, from its user directory and its fee panel.</summary>
 /// <remarks>
 ///     The projections store user, client and vendor IDs and turn them into names when they are read, from the tenant's
 ///     user directory. Stream deliveries carry no signed-in user, so a projection can't call the directory while it applies
@@ -14,7 +14,7 @@ internal sealed class UserDirectoryNames
     private readonly Dictionary<string, string> _clientNames;
     private readonly Dictionary<string, string> _vendorNames;
 
-    private UserDirectoryNames(UserDirectoryEntry[] users, AssignableVendor[] vendors)
+    private UserDirectoryNames(UserDirectoryEntry[] users, FeePanelVendor[] vendors)
     {
         _users = users.ToDictionary(user => user.UserId, StringComparer.Ordinal);
         _clientNames = users
@@ -27,7 +27,7 @@ internal sealed class UserDirectoryNames
     public static async Task<UserDirectoryNames> LoadAsync(IGrainFactory grainFactory, string? tenantId)
     {
         var users = grainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
-        var vendors = grainFactory.GetAssignableVendorsGrain(tenantId).GetVendorsAsync();
+        var vendors = grainFactory.GetFeePanelGrain(tenantId).GetVendorsAsync();
         return new(await users, await vendors);
     }
 
@@ -44,6 +44,6 @@ internal sealed class UserDirectoryNames
     /// <summary>The client's organization name, from any of its users, or null when the directory doesn't know the client.</summary>
     public string? ClientName(string clientId) => _clientNames.GetValueOrDefault(clientId);
 
-    /// <summary>The vendor's name, or null when the tenant's assignable vendors don't list it.</summary>
+    /// <summary>The vendor's name, or null when the tenant's fee panel doesn't list it.</summary>
     public string? VendorName(string? vendorId) => vendorId is not null ? _vendorNames.GetValueOrDefault(vendorId) : null;
 }

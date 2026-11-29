@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Features\Orders\Grains\GetRDone.Orders.Grains.csproj" />
+    <!-- The order permissions and notifiers ask the Organizations grains who users are, so the test silo hosts them too. -->
+    <ProjectReference Include="..\..\..\..\src\Features\Organizations\Grains\GetRDone.Organizations.Grains.csproj" />
     <!-- The automations run in GetRDone.Subscriptions.Worker as a cluster client; their tests call them against the test silo. -->
     <ProjectReference Include="..\..\..\..\src\Features\Orders\Automations\GetRDone.Orders.Automations.csproj" />
     <ProjectReference Include="$(ContinuumSrc)Domain.Orleans.TestHarness\Continuum.Domain.Orleans.TestHarness.csproj" />
