@@ -123,7 +123,7 @@ public sealed class OrderDetailsTests
 
         await When(() => Grain.GetOrderDetailsAsync());
 
-        Then<OrderDetails>(details => Assert.Equal(OrderActions.AssignToMe | OrderActions.Assign, details.AllowedActions));
+        Then<OrderDetails>(details => Assert.Equal(OrderActions.Assign, details.AllowedActions));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class OrderDetailsTests
 
         await When(() => Grain.GetOrderDetailsAsync());
 
-        Then<OrderDetails>(details => Assert.Equal(OrderActions.AssignToMe | OrderActions.Assign, details.AllowedActions));
+        Then<OrderDetails>(details => Assert.Equal(OrderActions.Assign, details.AllowedActions));
     }
 
     [Fact]

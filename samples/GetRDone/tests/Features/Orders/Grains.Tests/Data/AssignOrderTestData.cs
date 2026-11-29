@@ -7,7 +7,7 @@ namespace GetRDone.Orders.Grains.Tests.Data;
 /// <summary>Order assignments: the events that assign the <see cref="SubmitOrderTestData"/> orders to the AMC's staff.</summary>
 public static class AssignOrderTestData
 {
-    /// <summary>Director1 assigns the order to themselves, as Assign to me does.</summary>
+    /// <summary>Director1 assigns the order to themselves, picking themselves in the Assign to picker.</summary>
     public static OrderAssigned OrderAssigned1(string orderId, DateTimeOffset? occurredAt = null)
         => OrderAssigned(orderId, RequestedByUsers.Director1, RequestedByUsers.Director1, occurredAt);
 

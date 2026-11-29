@@ -149,8 +149,12 @@ public enum OrderActions
 {
     None = 0,
 
-    /// <summary>Assign the submitted order to themselves; for the Client Services Director or Manager or the tenant admin.</summary>
-    AssignToMe = 1,
+    /// <summary>
+    ///     Assign the submitted order with the Assign to picker, to themselves or to staff ranked below them, or to any staff
+    ///     for the tenant admin (<see cref="StaffRoles.MayAssignTo"/>); for the Client Services Director or Manager or the
+    ///     tenant admin.
+    /// </summary>
+    Assign = 1,
 
     /// <summary>Confirm they are working on the order; for the staff member it is assigned to.</summary>
     Acknowledge = 2,
@@ -177,12 +181,5 @@ public enum OrderActions
     ///     Ship the vendor's delivered report to the client, which completes the order; for the staff member it is assigned
     ///     to, the Client Services Director or Manager or the tenant admin.
     /// </summary>
-    ShipOrder = 32,
-
-    /// <summary>
-    ///     Assign the submitted order to someone else with the Assign to picker: staff ranked below the signed-in user, or any
-    ///     staff for the tenant admin (<see cref="StaffRoles.MayAssignTo"/>); for the Client Services Director or Manager or
-    ///     the tenant admin, alongside <see cref="AssignToMe"/>.
-    /// </summary>
-    Assign = 64
+    ShipOrder = 32
 }

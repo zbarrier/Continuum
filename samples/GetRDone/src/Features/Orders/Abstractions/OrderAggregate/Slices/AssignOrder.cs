@@ -8,8 +8,8 @@ namespace GetRDone.Orders.Abstractions.OrderAggregate;
 public partial interface IOrderGrain : IEventDrivenStateMachineGrain
 {
     /// <summary>
-    ///     Assigns the submitted order to an AMC staff member in the tenant's user directory: the order page's Assign to me
-    ///     assigns it to the signed-in user, and its Assign to picker to someone else. Only the Client Services Director or
+    ///     Assigns the submitted order to an AMC staff member in the tenant's user directory, picked in the order page's Assign
+    ///     to picker. Only the Client Services Director or
     ///     Manager or the tenant admin may assign orders, to themselves or to staff ranked below them (a Director to a Manager
     ///     or a Specialist, a Manager to a Specialist); the tenant admin may assign to any staff. An order is assigned only
     ///     once.

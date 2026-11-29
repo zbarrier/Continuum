@@ -1,6 +1,6 @@
 @* The staff order page (event model chapters 2 to 4, Order screens): the OrderDetails read model, with the actions the
-   signed-in user can take, such as assigning the submitted order to themselves or, with the Assign to picker (filled from
-   UserDirectory), to staff ranked below them, requesting documents from the client, writing the description of work for
+   signed-in user can take, such as assigning the submitted order with the Assign to picker (filled from UserDirectory) to
+   themselves or to staff ranked below them, requesting documents from the client, writing the description of work for
    the client to approve, assigning the approved order to a vendor and shipping the delivered report to the client. It
    shows the vendor's inspection and delivered report. Each document and the report link to their download
    (OrderDocumentDownloads). The description of work is HTML from the rich text editor; it is sanitized again before it is
@@ -95,10 +95,6 @@
                 </MudSimpleTable>
 
                 <MudStack Row="true" Spacing="2" Class="mt-4">
-                    @if (details.AllowedActions.HasFlag(OrderActions.AssignToMe))
-                    {
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="AssignToMeAsync">Assign to me</MudButton>
-                    }
                     @if (details.AllowedActions.HasFlag(OrderActions.Acknowledge))
                     {
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="AcknowledgeAsync">Acknowledge</MudButton>
@@ -391,10 +387,6 @@
             _loading = false;
         }
     }
-
-    private Task AssignToMeAsync()
-        => RunAsync(async order => (await order.AssignOrderAsync(new AssignOrderCommand(_tenantUserId))).Map(_ => true),
-            details => details.Status == StaffOrderStatus.Assigned);
 
     private Task AssignAsync()
         => RunAsync(async order => (await order.AssignOrderAsync(new AssignOrderCommand(_assignee?.UserId ?? ""))).Map(_ => true),

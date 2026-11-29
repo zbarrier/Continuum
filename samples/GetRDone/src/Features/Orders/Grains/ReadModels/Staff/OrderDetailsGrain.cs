@@ -80,8 +80,7 @@ public sealed class OrderDetailsGrain(
 
     private OrderActions GetAllowedActions(string? tenantId) => State.Status switch
     {
-        StaffOrderStatus.Submitted when this.GetCurrentUser().IsInAnyRole(StaffRoles.OrderAssigners)
-            => OrderActions.AssignToMe | OrderActions.Assign,
+        StaffOrderStatus.Submitted when this.GetCurrentUser().IsInAnyRole(StaffRoles.OrderAssigners) => OrderActions.Assign,
         StaffOrderStatus.Assigned when State.AssignedTo == this.GetCurrentTenantUserId(tenantId) => OrderActions.Acknowledge,
         StaffOrderStatus.Acknowledged or StaffOrderStatus.DescriptionOfWorkAwaitingApproval when IsAssigneeOrAssigner(tenantId)
             => OrderActions.RequestDocument | OrderActions.SubmitDescriptionOfWork,

@@ -36,12 +36,14 @@ var ravendbReadModels = builder.AddRavenDB("ravendb")
     .AddDatabase("ravendb-readmodels", databaseName: "readmodels", ensureCreated: true);
 
 // A new cluster ID each run: the clustering table now outlives the AppHost, and a silo joining the previous run's
-// cluster would wait on its dead silos.
+// cluster would wait on its dead silos. The service ID stays the same, since what Orleans and the providers keep, such
+// as the stream providers' checkpoints, is keyed by it.
 // "Default" is memory storage, since the events are the source of truth: it holds the journaled grains' cached views,
 // whose events are in KurrentDB, and the lookups, which are seeded again on activation. A grain whose state must be kept
 // names a provider of its own. The projections and their checkpoint share one database, so they are always kept or
 // cleared together.
 var orleans = builder.AddOrleans("getrdone")
+    .WithServiceId("getrdone")
     .WithClusterId($"getrdone-{Guid.NewGuid():N}")
     .WithClustering(clustering)
     .WithMemoryGrainStorage("Default")
