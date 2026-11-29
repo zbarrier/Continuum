@@ -25,7 +25,7 @@ var identityDb = builder.AddSqlServer("sql", port: 14330)
     .WithDataVolume()
     .AddDatabase("identitydb");
 
-// The read models: the projection grains, their stream provider's checkpoint, the seeded lookups, and the documents the
+// The read models: the projection grains, their stream provider's checkpoint, and the documents the
 // Subscriptions Worker projects with their checkpoints. RavenDB keeps each as a JSON document that can be browsed in
 // RavenDB Studio at http://localhost:18080 (host 18080 -> container 8080, not proxied). The data volume keeps them across
 // AppHost restarts. The resource (and connection) name says which store it is, since read models may be split across
@@ -37,12 +37,14 @@ var ravendbReadModels = builder.AddRavenDB("ravendb")
 
 // A new cluster ID each run: the clustering table now outlives the AppHost, and a silo joining the previous run's
 // cluster would wait on its dead silos.
-// "Default" holds the seeded lookups and is the storage Orleans resolves for journaled grains, whose events are in
-// KurrentDB. The projections and their checkpoint share one database, so they are always kept or cleared together.
+// "Default" is memory storage, since the events are the source of truth: it holds the journaled grains' cached views,
+// whose events are in KurrentDB, and the lookups, which are seeded again on activation. A grain whose state must be kept
+// names a provider of its own. The projections and their checkpoint share one database, so they are always kept or
+// cleared together.
 var orleans = builder.AddOrleans("getrdone")
     .WithClusterId($"getrdone-{Guid.NewGuid():N}")
     .WithClustering(clustering)
-    .WithGrainStorage("Default", ravendbReadModels)
+    .WithMemoryGrainStorage("Default")
     .WithGrainStorage("Projections", ravendbReadModels)
     .WithGrainStorage("SubscriptionCheckpointStore", ravendbReadModels);
 

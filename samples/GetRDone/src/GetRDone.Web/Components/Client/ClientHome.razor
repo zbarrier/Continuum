@@ -1,6 +1,6 @@
 @* The client user's home (event model Home screens), by role: a Loan Officer enters orders and sees their drafts and
-   submitted orders, a Credit Approver the descriptions of work awaiting approval, and a Chief Lending Officer all of the
-   client's orders, read-only. A user with several roles sees each role's sections. *@
+   submitted orders, a Credit Approver the descriptions of work awaiting approval and those they approved, and a Chief
+   Lending Officer all of the client's orders, read-only. A user with several roles sees each role's sections. *@
 
 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
     <MudText Typo="Typo.h4">Home</MudText>
@@ -10,6 +10,7 @@
 </MudStack>
 <AuthorizeView Roles="@UserRoles.ClientCreditApprover" Context="creditApprover">
     <DescriptionsOfWorkAwaitingApprovalSection Class="mb-6" />
+    <ApprovedDescriptionsOfWorkSection Class="mb-6" />
 </AuthorizeView>
 <AuthorizeView Roles="@UserRoles.ClientLoanOfficer" Context="loanOfficer">
     <MyDraftsSection Class="mb-6" />

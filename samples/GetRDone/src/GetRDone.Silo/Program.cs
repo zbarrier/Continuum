@@ -35,6 +35,9 @@ builder.AddKeyedKurrentDBClient(GetRDoneStorage.DefaultConnectionName);
 // The grain storage providers below build their own clients from the same connection string.
 builder.AddRavenDBClient("ravendb-readmodels");
 
+// Each grain's state document is named by its grain ID, in a collection named after its state type without "State".
+builder.Services.AddRavenDBGrainStorageNaming();
+
 builder.Services.AddDefaultTypeMapAttributeMappers(GetRDoneStorage.DefaultConnectionName, TypeMapKinds.DomainEvent | TypeMapKinds.Metadata);
 builder.AddTypeMappedJsonGrainStorageSerializer(GetRDoneStorage.DefaultConnectionName, requireStoredType: true);
 
@@ -70,9 +73,9 @@ builder.AddKurrentDBCheckpointStore(GetRDoneStorage.DefaultConnectionName);
 
 builder.UseOrleans(silo =>
 {
-    // The grain storage providers, "Default", OrderProjections.StorageName and SubscriptionCheckpointGrain.StorageName,
-    // are all RavenDB, configured by the AppHost. "Default" holds the seeded lookups, and Orleans also resolves it when
-    // activating journaled grains, even though their events are stored by the KurrentDB log-consistency provider.
+    // The grain storage providers are configured by the AppHost: "Default" is memory storage, which Orleans resolves for
+    // the journaled grains' cached views (their events are stored by the KurrentDB log-consistency provider) and holds
+    // the seeded lookups; OrderProjections.StorageName and SubscriptionCheckpointGrain.StorageName are RavenDB.
     //silo.AddKurrentDBBasedLogConsistencyProviderAsDefault();
     silo.AddOrleansIdentity();
     silo.AddActivityPropagation();

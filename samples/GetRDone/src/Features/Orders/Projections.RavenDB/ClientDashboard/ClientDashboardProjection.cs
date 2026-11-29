@@ -78,6 +78,9 @@ public sealed class ClientDashboardProjection(IDocumentStore store) : RavenDBPro
 
                 case DescriptionOfWorkApproved approved when Submitted(orders, approved.OrderId) is { } approvedOrder:
                     approvedOrder.Status = ClientOrderStatus.DescriptionOfWorkApproved;
+                    approvedOrder.DescriptionOfWorkApprovedByUserId = approved.ApproverUserId;
+                    approvedOrder.ApprovedDescriptionOfWorkVersion = approved.DescriptionOfWorkVersion;
+                    approvedOrder.DescriptionOfWorkApprovedAt = approved.OccurredAt;
                     approvedOrder.DescriptionOfWorkId = null;
                     approvedOrder.DescriptionOfWorkVersion = null;
                     approvedOrder.DescriptionOfWorkSubmittedAt = null;

@@ -46,6 +46,10 @@ public static class ReadModelGrainFactoryExtensions
         this IGrainFactory grainFactory, string? tenantId)
         => grainFactory.GetGrain<IDescriptionsOfWorkAwaitingApprovalGrain>(TenantKey.Create(tenantId, DefaultKey));
 
+    /// <summary>Gets the descriptions of work the tenant's Credit Approvers approved; each sees only their own approvals.</summary>
+    public static IApprovedDescriptionsOfWorkGrain GetApprovedDescriptionsOfWorkGrain(this IGrainFactory grainFactory, string? tenantId)
+        => grainFactory.GetGrain<IApprovedDescriptionsOfWorkGrain>(TenantKey.Create(tenantId, DefaultKey));
+
     /// <summary>Gets the staff dashboard's Unassigned list of the tenant.</summary>
     public static IUnassignedOrdersGrain GetUnassignedOrdersGrain(this IGrainFactory grainFactory, string? tenantId)
         => grainFactory.GetGrain<IUnassignedOrdersGrain>(TenantKey.Create(tenantId, DefaultKey));

@@ -16,9 +16,10 @@ namespace GetRDone.Orders.Grains.Tests.ReadModels.Client;
 
 /// <summary>
 ///     Tests for the client dashboard's lists, the Chief Lending Officer's <see cref="IClientOrdersOverviewGrain"/> and the
-///     Credit Approver's <see cref="IDescriptionsOfWorkAwaitingApprovalGrain"/>: <c>Given</c> projects the events into the
-///     test RavenDB database with <see cref="ClientDashboardProjection"/>, as the Subscriptions Worker does, and waits for the
-///     indexes. The database is shared, so each test checks only the orders it projects.
+///     Credit Approver's <see cref="IDescriptionsOfWorkAwaitingApprovalGrain"/> and <see cref="IApprovedDescriptionsOfWorkGrain"/>:
+///     <c>Given</c> projects the events into the test RavenDB database with <see cref="ClientDashboardProjection"/>, as the
+///     Subscriptions Worker does, and waits for the indexes. The database is shared, so each test checks only the orders it
+///     projects.
 /// </summary>
 public sealed class ClientDashboardTests(OrdersCluster fixture) : IClassFixture<OrdersCluster>, IAsyncLifetime
 {
@@ -32,6 +33,8 @@ public sealed class ClientDashboardTests(OrdersCluster fixture) : IClassFixture<
 
     private IDescriptionsOfWorkAwaitingApprovalGrain AwaitingApproval
         => fixture.Cluster.Client.GetDescriptionsOfWorkAwaitingApprovalGrain(TestData.TenantId);
+
+    private IApprovedDescriptionsOfWorkGrain Approved => fixture.Cluster.Client.GetApprovedDescriptionsOfWorkGrain(TestData.TenantId);
 
     public async ValueTask InitializeAsync() => _projection = new ClientDashboardProjection(await RavenDBTestServer.GetStoreAsync());
 
@@ -304,6 +307,123 @@ public sealed class ClientDashboardTests(OrdersCluster fixture) : IClassFixture<
         Assert.Equal(ErrorCodes.InvalidArgument, Assert.IsType<RequestError>(result.Error).Code);
     }
 
+    [Fact]
+    public async Task DescriptionOfWorkApproved_PutsTheOrderOnTheApproversApprovedList()
+    {
+        var orderId = NewOrderId();
+        await Given(
+        [
+            .. Acknowledged(orderId),
+            AssignOrderNumberTestData.Assigned(Command1, orderId, 610_972, TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Submitted1(orderId, 610_972, TestData.At.AddMinutes(5)),
+            DescriptionOfWorkTestData.Submitted(DescriptionOfWorkTestData.Command2, orderId, 610_972, TestData.At.AddMinutes(6)),
+            DescriptionOfWorkTestData.Approved(orderId, 2, 610_972, TestData.At.AddMinutes(7))
+        ]);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+
+        Assert.Equal(
+            new ApprovedDescriptionOfWork(orderId, 610_972, PropertyAddress, TestData.UniformResidentialAppraisal.FormTypeName,
+                2, TestData.At.AddMinutes(7), ClientOrderStatus.DescriptionOfWorkApproved),
+            await ApprovedListedAsync(orderId));
+    }
+
+    [Fact]
+    public async Task DescriptionOfWorkSubmitted_IsNotOnTheApprovedListUntilItIsApproved()
+    {
+        var orderId = NewOrderId();
+        await Given([.. Acknowledged(orderId), DescriptionOfWorkTestData.Submitted1(orderId, occurredAt: TestData.At.AddMinutes(4))]);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+
+        Assert.Null(await ApprovedListedAsync(orderId));
+    }
+
+    [Fact]
+    public async Task Approved_ShowsTheOrdersStatusNow()
+    {
+        var orderId = NewOrderId();
+        await Given(Inspected(orderId));
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+
+        Assert.Equal(ClientOrderStatus.InspectionCompleted, (await ApprovedListedAsync(orderId))?.Status);
+    }
+
+    [Fact]
+    public async Task Approved_ListsOnlyTheCreditApproversOwnApprovalsMostRecentFirst()
+    {
+        var (approvedEarlier, approvedLater, approvedByAnother) = (NewOrderId(), NewOrderId(), NewOrderId());
+        var anotherCreditApprover = TenantKey.Create(TestData.TenantId, Guid.NewGuid().ToString());
+        await Given(
+        [
+            .. Acknowledged(approvedEarlier),
+            DescriptionOfWorkTestData.Submitted1(approvedEarlier, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Approved(approvedEarlier, occurredAt: TestData.At.AddMinutes(5)),
+            .. Acknowledged(approvedLater),
+            DescriptionOfWorkTestData.Submitted1(approvedLater, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Approved(approvedLater, occurredAt: TestData.At.AddMinutes(6)),
+            .. Acknowledged(approvedByAnother),
+            DescriptionOfWorkTestData.Submitted1(approvedByAnother, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Approved(approvedByAnother, occurredAt: TestData.At.AddMinutes(7),
+                approverUserId: anotherCreditApprover)
+        ]);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+
+        var page = (await Approved.GetDescriptionsOfWorkAsync(0, int.MaxValue)).Value;
+
+        Assert.Equal(
+            [approvedLater, approvedEarlier],
+            page.DescriptionsOfWork.Select(approved => approved.OrderId)
+                .Where(orderId => orderId == approvedEarlier || orderId == approvedLater || orderId == approvedByAnother));
+    }
+
+    [Fact]
+    public async Task Approved_IsPaged()
+    {
+        var (order1, order2) = (NewOrderId(), NewOrderId());
+        await Given(
+        [
+            .. Acknowledged(order1),
+            DescriptionOfWorkTestData.Submitted1(order1, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Approved(order1, occurredAt: TestData.At.AddMinutes(5)),
+            .. Acknowledged(order2),
+            DescriptionOfWorkTestData.Submitted1(order2, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Approved(order2, occurredAt: TestData.At.AddMinutes(5))
+        ]);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+        var all = (await Approved.GetDescriptionsOfWorkAsync(0, int.MaxValue)).Value;
+
+        var page = (await Approved.GetDescriptionsOfWorkAsync(1, 1)).Value;
+
+        Assert.Equal(all.DescriptionsOfWork[1], Assert.Single(page.DescriptionsOfWork));
+        Assert.Equal(all.TotalCount, page.TotalCount);
+        Assert.Equal(all.DescriptionsOfWork.Length, page.TotalCount);
+    }
+
+    [Theory]
+    [InlineData(nameof(RequestedByUsers.ClientUser1))]
+    [InlineData(nameof(RequestedByUsers.ChiefLendingOfficer1))]
+    [InlineData(nameof(RequestedByUsers.Director1))]
+    [InlineData(nameof(RequestedByUsers.VendorUser1))]
+    public async Task Approved_CanOnlyBeReadByACreditApprover(string userName)
+    {
+        GivenSignedIn(User(userName));
+
+        var result = await Approved.GetDescriptionsOfWorkAsync(0, 10);
+
+        Assert.Equal(ErrorCodes.PermissionDenied, Assert.IsType<RequestError>(result.Error).Code);
+    }
+
+    [Theory]
+    [InlineData(-1, 10)]
+    [InlineData(0, 0)]
+    public async Task Approved_RejectsAnInvalidPage(int skip, int take)
+    {
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+
+        var result = await Approved.GetDescriptionsOfWorkAsync(skip, take);
+
+        Assert.Equal(ErrorCodes.InvalidArgument, Assert.IsType<RequestError>(result.Error).Code);
+    }
+
     /// <summary>Projects <paramref name="events"/> as the next batch of the test subscription and waits for the indexes.</summary>
     private async Task Given(params object[] events)
     {
@@ -320,6 +440,11 @@ public sealed class ClientDashboardTests(OrdersCluster fixture) : IClassFixture<
     private async Task<DescriptionOfWorkAwaitingApproval?> AwaitingListedAsync(string orderId)
         => (await AwaitingApproval.GetDescriptionsOfWorkAsync(0, int.MaxValue)).Value.DescriptionsOfWork
             .SingleOrDefault(awaiting => awaiting.OrderId == orderId);
+
+    /// <summary>The order as the signed-in Credit Approver's approved list shows it, or null when it isn't on it.</summary>
+    private async Task<ApprovedDescriptionOfWork?> ApprovedListedAsync(string orderId)
+        => (await Approved.GetDescriptionsOfWorkAsync(0, int.MaxValue)).Value.DescriptionsOfWork
+            .SingleOrDefault(approved => approved.OrderId == orderId);
 
     private static string NewOrderId() => TenantKey.Create(TestData.TenantId, Guid.NewGuid().ToString());
 

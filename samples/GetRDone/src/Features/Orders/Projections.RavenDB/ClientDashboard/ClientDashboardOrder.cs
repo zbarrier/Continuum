@@ -5,8 +5,9 @@ namespace GetRDone.Orders.Projections.RavenDB.ClientDashboard;
 /// <summary>
 ///     What the client dashboard's lists show of one order, from the day its draft is started (see
 ///     <see cref="ClientDashboardProjection"/>). The order is on the client's orders from when it is submitted
-///     (<see cref="ClientOrdersOverviewIndex"/>), and on its descriptions of work awaiting approval while one waits
-///     (<see cref="DescriptionsOfWorkAwaitingApprovalIndex"/>).
+///     (<see cref="ClientOrdersOverviewIndex"/>), on its descriptions of work awaiting approval while one waits
+///     (<see cref="DescriptionsOfWorkAwaitingApprovalIndex"/>), and on its approver's approved descriptions of work once one
+///     is approved (<see cref="ApprovedDescriptionsOfWorkIndex"/>).
 /// </summary>
 public sealed class ClientDashboardOrder
 {
@@ -48,6 +49,15 @@ public sealed class ClientDashboardOrder
 
     /// <summary>When the version waiting for approval was submitted; null when none waits.</summary>
     public DateTimeOffset? DescriptionOfWorkSubmittedAt { get; set; }
+
+    /// <summary>The Credit Approver who approved the description of work, as a tenant user ID; null until it is approved.</summary>
+    public string? DescriptionOfWorkApprovedByUserId { get; set; }
+
+    /// <summary>The version of the description of work that was approved.</summary>
+    public int? ApprovedDescriptionOfWorkVersion { get; set; }
+
+    /// <summary>When the description of work was approved; null until it is approved.</summary>
+    public DateTimeOffset? DescriptionOfWorkApprovedAt { get; set; }
 
     /// <summary>The document ID of an order's document.</summary>
     public static string IdFor(string orderId) => $"ClientDashboardOrders/{orderId}";

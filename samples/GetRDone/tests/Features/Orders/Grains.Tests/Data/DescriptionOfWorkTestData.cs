@@ -47,17 +47,21 @@ public static class DescriptionOfWorkTestData
         OccurredAt = occurredAt ?? TestData.At
     };
 
-    /// <summary>The event the order grain records when CreditApprover1 approves <paramref name="version"/>.</summary>
+    /// <summary>
+    ///     The event the order grain records when CreditApprover1, or the Credit Approver <paramref name="approverUserId"/>,
+    ///     approves <paramref name="version"/>.
+    /// </summary>
     public static DescriptionOfWorkApproved Approved(
-        string orderId, int version = 1, long? orderNumber = null, DateTimeOffset? occurredAt = null) => new()
+        string orderId, int version = 1, long? orderNumber = null, DateTimeOffset? occurredAt = null,
+        string? approverUserId = null) => new()
     {
         OrderId = orderId,
         DescriptionOfWorkId = DescriptionOfWorkId,
         DescriptionOfWorkVersion = version,
-        ApproverUserId = RequestedByUsers.CreditApprover1.GetTenantUserId(),
+        ApproverUserId = approverUserId ?? RequestedByUsers.CreditApprover1.GetTenantUserId(),
         AssignedToUserId = RequestedByUsers.Director1.GetTenantUserId(),
         OrderNumber = orderNumber,
-        InitiatedBy = RequestedByUsers.CreditApprover1.GetTenantUserId(),
+        InitiatedBy = approverUserId ?? RequestedByUsers.CreditApprover1.GetTenantUserId(),
         OccurredAt = occurredAt ?? TestData.At
     };
 
