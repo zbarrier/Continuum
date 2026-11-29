@@ -7,7 +7,8 @@ namespace GetRDone.Orders.Abstractions.ReadModels;
 /// <summary>
 ///     The client order page of one submitted order (the ClientOrderDetails read model): its summary, the documents the AMC
 ///     requested, its documents, its description of work, its report once it is shipped and its timeline. Each order has one
-///     instance, keyed by the order ID, and only the client user who started the order can read it.
+///     instance, keyed by the order ID. The Loan Officer who started the order can read it, a Credit Approver of the order's
+///     client can once the order has a description of work, and a Chief Lending Officer of the client always can, read-only.
 /// </summary>
 public interface IClientOrderDetailsGrain : IGrainWithStringKey
 {
@@ -30,7 +31,7 @@ public interface IClientOrderDetailsGrain : IGrainWithStringKey
 /// <param name="DescriptionOfWork">The latest version of the order's description of work, or null until one is submitted.</param>
 /// <param name="Report">The report the AMC shipped, which the client can download, or null until the order is shipped.</param>
 /// <param name="Timeline">What happened to the order, newest first.</param>
-/// <param name="AllowedActions">What the client can do next.</param>
+/// <param name="AllowedActions">What the signed-in user can do next.</param>
 [GenerateSerializer, Immutable]
 public sealed record ClientOrderDetails(
     string OrderId,
@@ -80,15 +81,15 @@ public sealed record ClientOrderDocument(
     string FileName,
     string DocumentTypeName);
 
-/// <summary>What the client can do next on the client order page.</summary>
+/// <summary>What the signed-in client user can do next on the client order page.</summary>
 [Flags]
 public enum ClientOrderActions
 {
     None = 0,
 
-    /// <summary>Upload a document the AMC requested.</summary>
+    /// <summary>Upload a document the AMC requested; only the Loan Officer who started the order can.</summary>
     UploadRequestedDocument = 1,
 
-    /// <summary>Approve the description of work that waits for their approval.</summary>
+    /// <summary>Approve the description of work that waits for approval; only a Credit Approver of the client can.</summary>
     ApproveDescriptionOfWork = 2
 }

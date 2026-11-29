@@ -8,6 +8,8 @@ using Continuum.Streaming.Orleans;
 
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.Organizations.Abstractions.UserAggregate;
+using GetRDone.SharedKernel;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
@@ -39,10 +41,7 @@ public sealed class ClientOrderDetailsGrain(
         TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
         return await Result.Success()
             .Ensure(() => State.Submitted, () => RequestErrors.NewNotFound("The order was not found."))
-            .Ensure(() => State.StartedBy == this.GetCurrentTenantUserId(tenantId),
-                () => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                    "You can only see orders you started."))
-            .BindTry(async () =>
+            .BindTry(async () => await (await GetAllowedActionsAsync(tenantId)).Bind(async allowedActions =>
             {
                 var names = await UserDirectoryNames.LoadAsync(store,
                     [State.AssignedTo, .. OrderTimeline.UserIds(State.Timeline)], []);
@@ -61,15 +60,49 @@ public sealed class ClientOrderDetailsGrain(
                     State.DescriptionOfWork,
                     State.ShippedReport,
                     OrderTimeline.Describe(State.Timeline, names, OrderTimelineAudience.Client),
-                    GetAllowedActions()));
-            }, ex => GlobalGrainErrorHandler.Default(ex, logger));
+                    allowedActions));
+            }), ex => GlobalGrainErrorHandler.Default(ex, logger));
     }
 
-    private ClientOrderActions GetAllowedActions()
-        => (State.OpenRequests.Count > 0 ? ClientOrderActions.UploadRequestedDocument : ClientOrderActions.None)
-            | (State.Status == ClientOrderStatus.DescriptionOfWorkAwaitingApproval
+    /// <summary>
+    ///     What the signed-in user can do on the page, or permission denied when they can't see it. The Loan Officer who
+    ///     started the order uploads the documents the AMC requests, since the requests go to them; a Credit Approver of the
+    ///     order's client sees it once it has a description of work and approves that; a Chief Lending Officer of the client
+    ///     sees every order but does nothing on it.
+    /// </summary>
+    private async Task<Result<ClientOrderActions>> GetAllowedActionsAsync(string? tenantId)
+    {
+        var userId = this.GetCurrentTenantUserId(tenantId);
+        var startedIt = userId is not null && userId == State.StartedBy;
+
+        // Who started the order needs no lookup, unless they might also approve its description of work.
+        UserDetails? user = null;
+        if (userId is not null && (!startedIt || State.Status == ClientOrderStatus.DescriptionOfWorkAwaitingApproval))
+        {
+            var found = await GrainFactory.GetGrain<IUserGrain>(userId).GetUserAsync();
+            if (found.IsFailure && found.Error.Code != ErrorCodes.NotFound)
+            {
+                return Result.Failure<ClientOrderActions>(found.Error);
+            }
+            user = found.IsSuccess ? found.Value : null;
+        }
+
+        var ofClient = user is { OrganizationKind: OrganizationKind.Client } && user.OrganizationId == State.ClientId;
+        var creditApprover = ofClient && State.DescriptionOfWork is not null
+            && user!.Roles.Contains(UserRoles.ClientCreditApprover);
+        var chiefLendingOfficer = ofClient && user!.Roles.Contains(UserRoles.ClientChiefLendingOfficer);
+        if (!startedIt && !creditApprover && !chiefLendingOfficer)
+        {
+            return Result.Failure<ClientOrderActions>(RequestErrors.New(HttpStatusCode.Forbidden,
+                Grpc.Core.StatusCode.PermissionDenied, "You can't see this order."));
+        }
+
+        return Result.Success(
+            (startedIt && State.OpenRequests.Count > 0 ? ClientOrderActions.UploadRequestedDocument : ClientOrderActions.None)
+            | (creditApprover && State.Status == ClientOrderStatus.DescriptionOfWorkAwaitingApproval
                 ? ClientOrderActions.ApproveDescriptionOfWork
-                : ClientOrderActions.None);
+                : ClientOrderActions.None));
+    }
 }
 
 [GenerateSerializer]
@@ -99,7 +132,7 @@ public sealed class ClientOrderDetailsState : HandlerProjectionState<ClientOrder
     /// <summary>Whether the client submitted the order; drafts have their own page.</summary>
     [Id(0)] public bool Submitted { get; set; }
 
-    /// <summary>The client user who started the order, as a tenant user ID; only they can read the page.</summary>
+    /// <summary>The Loan Officer who started the order, as a tenant user ID.</summary>
     [Id(1)] public string? StartedBy { get; set; }
 
     [Id(2)] public ClientOrderStatus Status { get; set; }
@@ -140,9 +173,13 @@ public sealed class ClientOrderDetailsState : HandlerProjectionState<ClientOrder
     /// <summary>The report the AMC shipped, or null until the order is shipped.</summary>
     [Id(14)] public ClientOrderReport? ShippedReport { get; set; }
 
+    /// <summary>The order's client, whose Credit Approvers and Chief Lending Officers also see the page.</summary>
+    [Id(15)] public string? ClientId { get; set; }
+
     private bool Apply(OrderDraftStarted evt, IStreamedEvent<object> streamedEvent)
     {
         StartedBy = evt.InitiatedBy;
+        ClientId = evt.ClientId;
         FormTypeName = evt.FormTypeName;
         PropertyAddress = PropertyAddressLine.Format(evt.PropertyStreet, evt.PropertyCity, evt.PropertyState, evt.PropertyZip);
         return true;

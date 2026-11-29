@@ -98,9 +98,9 @@ public sealed class ClientOrderDetailsTests
     }
 
     [Fact]
-    public async Task ClientOrderDetails_LetTheClientApproveTheDescriptionOfWorkWaitingForApproval()
+    public async Task ClientOrderDetails_LetACreditApproverApproveTheDescriptionOfWorkWaitingForApproval()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenAcknowledged(DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)));
 
         await When(() => Grain.GetClientOrderDetailsAsync());
@@ -121,7 +121,7 @@ public sealed class ClientOrderDetailsTests
     [Fact]
     public async Task ClientOrderDetails_HaveNothingToApproveOnceTheDescriptionOfWorkIsApproved()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenAcknowledged(
             DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
             DescriptionOfWorkTestData.Approved(_orderId, occurredAt: TestData.At.AddMinutes(5)));
@@ -245,7 +245,8 @@ public sealed class ClientOrderDetailsTests
     [Theory]
     [InlineData(nameof(RequestedByUsers.ClientUser2))]
     [InlineData(nameof(RequestedByUsers.Director1))]
-    public async Task ClientOrderDetails_CanOnlyBeReadByTheClientWhoStartedTheOrder(string userName)
+    [InlineData(nameof(RequestedByUsers.VendorUser1))]
+    public async Task ClientOrderDetails_CanNotBeReadByUsersOutsideTheOrdersClient(string userName)
     {
         GivenSignedIn(User(userName));
         await GivenSubmitted();
@@ -253,6 +254,72 @@ public sealed class ClientOrderDetailsTests
         await When(() => Grain.GetClientOrderDetailsAsync());
 
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+    }
+
+    [Fact]
+    public async Task ClientOrderDetails_LetTheLoanOfficerWhoStartedTheOrderUploadButNotApprove()
+    {
+        GivenSignedIn(RequestedByUsers.ClientUser1);
+        await GivenAcknowledged(
+            Requested1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(5)));
+
+        await When(() => Grain.GetClientOrderDetailsAsync());
+
+        Then<ClientOrderDetails>(details => Assert.Equal(ClientOrderActions.UploadRequestedDocument, details.AllowedActions));
+    }
+
+    [Fact]
+    public async Task ClientOrderDetails_LetACreditApproverApproveButNotUpload()
+    {
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+        await GivenAcknowledged(
+            Requested1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(5)));
+
+        await When(() => Grain.GetClientOrderDetailsAsync());
+
+        Then<ClientOrderDetails>(details => Assert.Equal(ClientOrderActions.ApproveDescriptionOfWork, details.AllowedActions));
+    }
+
+    [Fact]
+    public async Task ClientOrderDetails_CanNotBeReadByACreditApproverBeforeTheOrderHasADescriptionOfWork()
+    {
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
+        await GivenAcknowledged();
+
+        await When(() => Grain.GetClientOrderDetailsAsync());
+
+        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+    }
+
+    [Fact]
+    public async Task ClientOrderDetails_CanNotBeReadByAnotherClientsCreditApprover()
+    {
+        GivenSignedIn(RequestedByUsers.OtherCreditApprover1);
+        await GivenAcknowledged(DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)));
+
+        await When(() => Grain.GetClientOrderDetailsAsync());
+
+        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+    }
+
+    [Fact]
+    public async Task ClientOrderDetails_LetTheChiefLendingOfficerSeeAnyOrderOfTheClientWithoutActing()
+    {
+        GivenSignedIn(RequestedByUsers.ChiefLendingOfficer1);
+        await GivenAcknowledged(
+            Requested1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
+            DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(5)));
+
+        await When(() => Grain.GetClientOrderDetailsAsync());
+
+        Then<ClientOrderDetails>(details =>
+        {
+            Assert.Equal(ClientOrderStatus.DescriptionOfWorkAwaitingApproval, details.Status);
+            Assert.Single(details.OpenRequests);
+            Assert.Equal(ClientOrderActions.None, details.AllowedActions);
+        });
     }
 
     /// <summary>
@@ -284,6 +351,7 @@ public sealed class ClientOrderDetailsTests
     {
         nameof(RequestedByUsers.ClientUser2) => RequestedByUsers.ClientUser2,
         nameof(RequestedByUsers.Director1) => RequestedByUsers.Director1,
+        nameof(RequestedByUsers.VendorUser1) => RequestedByUsers.VendorUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };
 

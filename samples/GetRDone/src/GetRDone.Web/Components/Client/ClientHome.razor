@@ -1,8 +1,20 @@
-@* The client user's home: their drafts and their submitted orders (event model chapter 1, Home screens). *@
+@* The client user's home (event model Home screens), by role: a Loan Officer enters orders and sees their drafts and
+   submitted orders, a Credit Approver the descriptions of work awaiting approval, and a Chief Lending Officer all of the
+   client's orders, read-only. A user with several roles sees each role's sections. *@
 
 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
     <MudText Typo="Typo.h4">Home</MudText>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="orders/new">New order</MudButton>
+    <AuthorizeView Roles="@UserRoles.ClientLoanOfficer">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="orders/new">New order</MudButton>
+    </AuthorizeView>
 </MudStack>
-<MyDraftsSection Class="mb-6" />
-<MyOrdersSection />
+<AuthorizeView Roles="@UserRoles.ClientCreditApprover" Context="creditApprover">
+    <DescriptionsOfWorkAwaitingApprovalSection Class="mb-6" />
+</AuthorizeView>
+<AuthorizeView Roles="@UserRoles.ClientLoanOfficer" Context="loanOfficer">
+    <MyDraftsSection Class="mb-6" />
+    <MyOrdersSection Class="mb-6" />
+</AuthorizeView>
+<AuthorizeView Roles="@UserRoles.ClientChiefLendingOfficer" Context="chiefLendingOfficer">
+    <ClientOrdersOverviewSection Class="mb-6" />
+</AuthorizeView>

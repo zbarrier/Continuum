@@ -1,6 +1,7 @@
-@* The client order page (event model chapters 2 and 4, Order screens): the ClientOrderDetails read model, where the client
-   uploads the documents the AMC requested, approves the description of work and, once the AMC ships the order, downloads
-   the report. Like tab 3 of order entry, the file is uploaded to
+@* The client order page (event model chapters 2 and 4, Order screens): the ClientOrderDetails read model, where the Loan
+   Officer who started the order uploads the documents the AMC requested, a Credit Approver approves the description of
+   work, a Chief Lending Officer looks on and, once the AMC ships the order, they download the report. Like tab 3 of order
+   entry, the file is uploaded to
    blob storage first and then provided; when the order rejects it, the upload is deleted again. The description of work is
    sanitized again before it is shown. ClientOrderDetails is a projection, so after an action the page waits for it to show
    the change. *@
@@ -99,7 +100,7 @@
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-6 mb-2">
                         <MudText Typo="Typo.h6">Description of work</MudText>
                         <MudChip T="string" Size="Size.Small" Color="@(descriptionOfWork.Approved ? Color.Success : Color.Secondary)">
-                            Version @descriptionOfWork.Version @(descriptionOfWork.Approved ? "approved" : "awaiting your approval")
+                            Version @descriptionOfWork.Version @(descriptionOfWork.Approved ? "approved" : "awaiting approval")
                         </MudChip>
                         <MudSpacer />
                         @if (details.AllowedActions.HasFlag(ClientOrderActions.ApproveDescriptionOfWork))
@@ -194,7 +195,7 @@
 
     public static string StatusText(ClientOrderStatus status) => status switch
     {
-        ClientOrderStatus.DescriptionOfWorkAwaitingApproval => "Awaiting your approval",
+        ClientOrderStatus.DescriptionOfWorkAwaitingApproval => "Awaiting approval",
         ClientOrderStatus.DescriptionOfWorkApproved => "Description of work approved",
         ClientOrderStatus.VendorAssigned => "Appraiser assigned",
         ClientOrderStatus.InspectionScheduled => "Inspection scheduled",
