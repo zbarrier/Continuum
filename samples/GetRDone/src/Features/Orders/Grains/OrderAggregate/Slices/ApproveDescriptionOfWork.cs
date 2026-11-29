@@ -27,7 +27,7 @@ public sealed partial class OrderGrain
                     () => RequestErrors.NewNotFound("The order was not found."))
                 .Ensure(() => State.DescriptionOfWork?.Id == (string)descriptionOfWorkId!,
                     () => RequestErrors.NewNotFound("The description of work was not found."))
-                .Bind(() => _permissions.CanApproveDescriptionOfWork(initiatedBy!, State.DescriptionOfWork!))
+                .Bind(() => _permissions.CanApproveDescriptionOfWorkAsync(initiatedBy!, State))
                 .Ensure(() => State.StateMachine.CanFire(OrderCommand.ApproveDescriptionOfWork),
                     () => State.Status == OrderStatus.DescriptionOfWorkApproved
                         ? RequestErrors.NewFailedPrecondition("The description of work was already approved.")
@@ -39,6 +39,7 @@ public sealed partial class OrderGrain
                     OrderId = orderId!,
                     DescriptionOfWorkId = descriptionOfWorkId!,
                     DescriptionOfWorkVersion = (int)version!,
+                    ApproverUserId = initiatedBy!,
                     AssignedToUserId = State.AssignedTo!,
                     OrderNumber = State.OrderNumber,
                     InitiatedBy = initiatedBy!,

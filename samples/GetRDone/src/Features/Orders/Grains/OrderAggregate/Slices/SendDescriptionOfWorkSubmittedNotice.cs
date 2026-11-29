@@ -16,6 +16,8 @@ public sealed partial class OrderGrain
         return await Result.Success().BindTry(async () =>
         {
             TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
+            var recipients = command.Recipients ?? [];
+            var recipientsPath = PropertyPath.Root.Append(nameof(command.Recipients));
 
             return await Result.CombineForValidation(
                     OrderId.Create(this.GetPrimaryKeyString(), tenantId).Deconstruct(out var orderId),
@@ -25,8 +27,12 @@ public sealed partial class OrderGrain
                         .Deconstruct(out var descriptionOfWorkId),
                     DescriptionOfWorkVersion.Create(command.DescriptionOfWorkVersion, nameof(command.DescriptionOfWorkVersion))
                         .Deconstruct(out var version),
-                    UserId.Create(command.RecipientUserId, tenantId, nameof(command.RecipientUserId)).Deconstruct(out var recipientUserId),
-                    EmailAddress.Create(command.RecipientEmail, nameof(command.RecipientEmail)).Deconstruct(out var recipientEmail),
+                    Result.NotEmpty(recipients, nameof(command.Recipients)),
+                    Result.CombineForValidation(recipients.SelectMany((recipient, i) => new Result[]
+                    {
+                        UserId.Create(recipient?.UserId, tenantId, recipientsPath.Index(i), nameof(ClientNoticeRecipient.UserId)),
+                        EmailAddress.Create(recipient?.Email, recipientsPath.Index(i), nameof(ClientNoticeRecipient.Email))
+                    })),
                     EmailSubject.Create(command.Subject, nameof(command.Subject)).Deconstruct(out var subject))
                 .Ensure(() => State.Status != OrderStatus.None,
                     () => RequestErrors.NewNotFound("The order was not found."))
@@ -34,8 +40,7 @@ public sealed partial class OrderGrain
                 .Ensure(() => State.DescriptionOfWork is { } current
                         && current.Id == (string)descriptionOfWorkId! && (int)version! <= current.Version,
                     () => RequestErrors.NewNotFound("The description of work version was not found."))
-                .Ensure(() => State.DescriptionOfWork!.ApproverUserId == (string)recipientUserId!,
-                    () => RequestErrors.NewInvalidArg("The notice must go to the client who approves the description of work."))
+                .Bind(() => _permissions.AreCreditApproversAsync(State, recipients.Select(recipient => recipient.UserId).ToArray()))
                 .BindWithStreamTransaction(this, transaction =>
                 {
                     // Each version's notice is sent once; another attempt is an earlier attempt of the automation. The notice of
@@ -49,8 +54,7 @@ public sealed partial class OrderGrain
                         OrderId = orderId!,
                         DescriptionOfWorkId = descriptionOfWorkId!,
                         DescriptionOfWorkVersion = (int)version!,
-                        RecipientUserId = recipientUserId!,
-                        RecipientEmail = recipientEmail!,
+                        Recipients = recipients,
                         Subject = subject!,
                         InitiatedBy = initiatedBy!,
                         OccurredAt = DateTimeOffset.UtcNow

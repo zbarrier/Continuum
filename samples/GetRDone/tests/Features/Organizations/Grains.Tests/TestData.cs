@@ -105,7 +105,7 @@ public sealed class TestData
         DisplayName = "Robert Sinclair",
         Title = "Chief Lending Officer",
         Email = "robert.sinclair@riverbendbank.example",
-        Roles = [UserRoles.Client],
+        Roles = [UserRoles.ClientChiefLendingOfficer],
         ReportsToUserId = reportsToUserId,
         InitiatedBy = SeedScriptUserId,
         OccurredAt = DateTimeOffset.UtcNow

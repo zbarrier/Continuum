@@ -19,7 +19,7 @@ public sealed class GetUserTests(OrganizationsCluster fixture) : UserGrainTests(
 
         ThenQuery<UserDetails>(details => Assert.Equivalent(new UserDetails(
             GrainId, OrganizationKind.Client, Data.ClientId, "Robert Sinclair", "Chief Lending Officer",
-            "robert.sinclair@riverbendbank.example", [UserRoles.Client], managerId), details, strict: true));
+            "robert.sinclair@riverbendbank.example", [UserRoles.ClientChiefLendingOfficer], managerId), details, strict: true));
     }
 
     [Fact]

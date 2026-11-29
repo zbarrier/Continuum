@@ -12,12 +12,14 @@ namespace GetRDone.Orders.Grains.OrderAggregate;
 
 /// <summary>Decides who may start and change orders.</summary>
 /// <remarks>
-///     The sample keeps the rules simple: a client user may start an order for their own client, and only the user who
-///     started an order may change it. A full application would check the user's permissions within the tenant. Who a user
-///     is and whether a vendor is registered come from their grains in the Organizations feature, which are always current.
+///     The sample keeps the rules simple: a Loan Officer of a client may start an order for their own client, only the user
+///     who started an order may change it, and a Credit Approver of the order's client approves its description of work. A
+///     full application would check the user's permissions within the tenant. Who a user is and whether a vendor is
+///     registered come from their grains in the Organizations feature, which are always current.
 /// </remarks>
 public interface IOrderPermissions
 {
+    /// <summary>Only a Loan Officer of the client starts orders for it.</summary>
     Task<Result> CanStartOrderAsync(UserId userId, ClientId clientId);
 
     Result CanChangeOrder(UserId userId, OrderState order);
@@ -60,8 +62,14 @@ public interface IOrderPermissions
     /// </summary>
     Result CanSubmitDescriptionOfWork(ClaimsPrincipal user, UserId userId, OrderState order);
 
-    /// <summary>Only the client user who approves the description of work, who started the order, approves it.</summary>
-    Result CanApproveDescriptionOfWork(UserId userId, OrderDescriptionOfWork descriptionOfWork);
+    /// <summary>
+    ///     Only a Credit Approver of the order's client approves its description of work; neither a Loan Officer nor the Chief
+    ///     Lending Officer may.
+    /// </summary>
+    Task<Result> CanApproveDescriptionOfWorkAsync(UserId userId, OrderState order);
+
+    /// <summary>The notice of a description of work to approve goes only to Credit Approvers of the order's client.</summary>
+    Task<Result> AreCreditApproversAsync(OrderState order, IReadOnlyCollection<string> userIds);
 
     /// <summary>
     ///     Only the Description of Work Approval Notifier automation sends the notices of descriptions of work to approve and
@@ -111,9 +119,9 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
 {
     public Task<Result> CanStartOrderAsync(UserId userId, ClientId clientId)
         => CheckUserAsync((string)userId,
-            user => user.OrganizationKind == OrganizationKind.Client && user.OrganizationId == (string)clientId,
+            user => IsClientUser(user, (string)clientId, UserRoles.ClientLoanOfficer),
             () => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "You can only start orders for your own client."));
+                "Only a Loan Officer of the client can start its orders."));
 
     public Result CanChangeOrder(UserId userId, OrderState order)
         => order.StartedBy == (string)userId
@@ -186,11 +194,26 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
                 "Only the staff member the order is assigned to, the Client Services Director or Manager or the tenant admin can submit the description of work."));
 
-    public Result CanApproveDescriptionOfWork(UserId userId, OrderDescriptionOfWork descriptionOfWork)
-        => descriptionOfWork.ApproverUserId == (string)userId
-            ? Result.Success()
-            : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the client who started the order can approve its description of work."));
+    public Task<Result> CanApproveDescriptionOfWorkAsync(UserId userId, OrderState order)
+        => CheckUserAsync((string)userId,
+            user => order.ClientId is { } clientId && IsClientUser(user, clientId, UserRoles.ClientCreditApprover),
+            () => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
+                "Only a Credit Approver of the order's client can approve its description of work."));
+
+    public async Task<Result> AreCreditApproversAsync(OrderState order, IReadOnlyCollection<string> userIds)
+    {
+        var checks = await Task.WhenAll(userIds.Select(userId => CheckUserAsync(userId,
+            user => order.ClientId is { } clientId && IsClientUser(user, clientId, UserRoles.ClientCreditApprover),
+            () => RequestErrors.NewInvalidArg("The notice must go only to Credit Approvers of the order's client."))));
+        foreach (var check in checks)
+        {
+            if (check.IsFailure)
+            {
+                return check;
+            }
+        }
+        return Result.Success();
+    }
 
     public Result CanSendDescriptionOfWorkSubmittedNotice(UserId userId)
         => IsAutomation(AutomationUser.DescriptionOfWorkApprovalNotifier, userId)
@@ -287,6 +310,9 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
 
     private static bool IsVendorUser(UserDetails user, string vendorId)
         => user.OrganizationKind == OrganizationKind.Vendor && user.OrganizationId == vendorId;
+
+    private static bool IsClientUser(UserDetails user, string clientId, string role)
+        => user.OrganizationKind == OrganizationKind.Client && user.OrganizationId == clientId && user.Roles.Contains(role);
 
     private static bool IsOrderNumberAssigner(UserId userId)
         => userId.TenantId is { } tenantId && (string)userId == AutomationUser.OrderNumberAssigner.GetTenantUserId(tenantId);

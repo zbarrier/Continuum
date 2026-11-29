@@ -61,7 +61,7 @@ public sealed class AssignVendorTests
             AssignedTo = (string?)RequestedByUsers.Director1.GetTenantUserId(),
             DocumentRequests = new Dictionary<string, OrderDocumentRequest>(),
             DescriptionOfWork = (OrderDescriptionOfWork?)new OrderDescriptionOfWork(
-                DescriptionOfWorkTestData.DescriptionOfWorkId, 1, RequestedByUsers.ClientUser1.GetTenantUserId(),
+                DescriptionOfWorkTestData.DescriptionOfWorkId, 1,
                 Approved: true, NoticeSentVersion: null, ApprovedNoticeSent: false),
             VendorAssignment = (OrderVendorAssignment?)new OrderVendorAssignment(TestData.RidgeAppraisalGroupVendorId, NoticeSent: false),
             InspectionAt = (DateTimeOffset?)null,

@@ -226,6 +226,27 @@ public sealed class StartOrderDraftTests
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
     }
 
+    // Only a Loan Officer starts orders; the client's Credit Approver and Chief Lending Officer may not.
+    [Theory]
+    [InlineData(nameof(RequestedByUsers.CreditApprover1))]
+    [InlineData(nameof(RequestedByUsers.ChiefLendingOfficer1))]
+    public async Task StartDraft_RejectsAClientUserWhoIsNotALoanOfficer(string userName)
+    {
+        GivenSignedIn(userName == nameof(RequestedByUsers.CreditApprover1)
+            ? RequestedByUsers.CreditApprover1
+            : RequestedByUsers.ChiefLendingOfficer1);
+        await Given();
+
+        await When(() => Order.StartOrderDraftAsync(Command1));
+
+        ThenError<RequestError>(error =>
+        {
+            Assert.Equal(ErrorCodes.PermissionDenied, error.Code);
+            Assert.Equal("Only a Loan Officer of the client can start its orders.", error.GetFormattedMessage());
+        });
+        await ThenNoChanges();
+    }
+
     [Theory]
     [InlineData("service")]
     [InlineData("serviceVersion")]

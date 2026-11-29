@@ -24,9 +24,10 @@ public static class IdentitySeeder
             GetRDoneRoles.ClientServicesManager),
         new("10426290-360c-4945-ae6b-0eeeac3ce1d4", "jpierce@summitvaluation.example", "Jordan Pierce",
             GetRDoneRoles.ClientServiceSpecialist),
-        new("7301fd69-bc6d-4b1a-96c9-f41b50075257", "robert.sinclair@riverbendbank.example", "Robert Sinclair", GetRDoneRoles.Client),
-        new("7304a1f2-3c5d-4e6f-8a9b-0c1d2e3f4a5b", "alex.rivera@riverbendbank.example", "Alex Rivera", GetRDoneRoles.Client),
-        new("7305084f-fa8c-40b6-94e6-b217bd7cd32f", "tbrooks@riverbendbank.example", "Taylor Brooks", GetRDoneRoles.Client),
+        new("7301fd69-bc6d-4b1a-96c9-f41b50075257", "robert.sinclair@riverbendbank.example", "Robert Sinclair",
+            GetRDoneRoles.ClientChiefLendingOfficer),
+        new("7304a1f2-3c5d-4e6f-8a9b-0c1d2e3f4a5b", "alex.rivera@riverbendbank.example", "Alex Rivera", GetRDoneRoles.ClientLoanOfficer),
+        new("7305084f-fa8c-40b6-94e6-b217bd7cd32f", "tbrooks@riverbendbank.example", "Taylor Brooks", GetRDoneRoles.ClientCreditApprover),
         // Mark works for a vendor on the tenant's own list, so he belongs to the tenant.
         new("5701c3e9-2a4b-4c6d-8e0f-1a2b3c4d5e6f", "mark@northstarappraisal.example", "Mark Nolan", GetRDoneRoles.Vendor)
     ];

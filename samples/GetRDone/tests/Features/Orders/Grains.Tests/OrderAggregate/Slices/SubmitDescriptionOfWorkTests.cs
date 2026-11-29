@@ -65,7 +65,7 @@ public sealed class SubmitDescriptionOfWorkTests
             OrderShippedNoticeSent = false,
             DocumentRequests = new Dictionary<string, OrderDocumentRequest>(),
             DescriptionOfWork = (OrderDescriptionOfWork?)new OrderDescriptionOfWork(
-                DescriptionOfWorkTestData.DescriptionOfWorkId, 1, RequestedByUsers.ClientUser1.GetTenantUserId(),
+                DescriptionOfWorkTestData.DescriptionOfWorkId, 1,
                 Approved: false, NoticeSentVersion: null, ApprovedNoticeSent: false)
         }, state, strict: true);
     }
@@ -84,7 +84,7 @@ public sealed class SubmitDescriptionOfWorkTests
         state.When(Submitted(Command2, GrainId));
 
         Assert.Equal(
-            new OrderDescriptionOfWork(DescriptionOfWorkTestData.DescriptionOfWorkId, 2, RequestedByUsers.ClientUser1.GetTenantUserId(),
+            new OrderDescriptionOfWork(DescriptionOfWorkTestData.DescriptionOfWorkId, 2,
                 Approved: false, NoticeSentVersion: 1, ApprovedNoticeSent: false),
             state.DescriptionOfWork);
         Assert.Equal(OrderStatus.DescriptionOfWorkAwaitingApproval, state.Status);

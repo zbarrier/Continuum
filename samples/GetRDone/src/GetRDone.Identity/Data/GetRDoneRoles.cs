@@ -19,8 +19,17 @@ public static class GetRDoneRoles
     /// <summary>The Client Service Specialist, who works on the orders assigned to them.</summary>
     public const string ClientServiceSpecialist = "amc-client-service-specialist";
 
-    /// <summary>A user of one of the AMC's clients, who orders appraisals.</summary>
-    public const string Client = "client";
+    /// <summary>A client's Loan Officer, who starts orders and submits them.</summary>
+    public const string ClientLoanOfficer = "client-loan-officer";
+
+    /// <summary>A client's Credit Approver, who approves the descriptions of work of the client's orders.</summary>
+    public const string ClientCreditApprover = "client-credit-approver";
+
+    /// <summary>
+    ///     A client's Chief Lending Officer, whom the Loan Officers and Credit Approvers report to, who may view any of the
+    ///     client's orders but not enter or act on them.
+    /// </summary>
+    public const string ClientChiefLendingOfficer = "client-chief-lending-officer";
 
     /// <summary>A user of one of the AMC's vendors, who fulfills the orders assigned to the vendor.</summary>
     public const string Vendor = "vendor";
@@ -29,5 +38,8 @@ public static class GetRDoneRoles
     public const string Automation = "automation";
 
     public static IReadOnlyList<string> All { get; } =
-        [TenantAdmin, ClientServicesDirector, ClientServicesManager, ClientServiceSpecialist, Client, Vendor, Automation];
+        [
+            TenantAdmin, ClientServicesDirector, ClientServicesManager, ClientServiceSpecialist, ClientLoanOfficer, ClientCreditApprover,
+            ClientChiefLendingOfficer, Vendor, Automation
+        ];
 }

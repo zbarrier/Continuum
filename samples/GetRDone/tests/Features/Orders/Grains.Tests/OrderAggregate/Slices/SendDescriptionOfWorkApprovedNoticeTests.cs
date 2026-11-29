@@ -235,7 +235,7 @@ public sealed class SendDescriptionOfWorkApprovedNoticeTests
         Assert.Equal(TestData.Director1.Email, email.To);
         Assert.Equal(ApprovedNoticeSubject(orderNumber), email.Subject);
         Assert.Contains("Hi Tommy Jones,", email.HtmlBody);
-        Assert.Contains("John Doe approved version 1 of the description of work.", email.HtmlBody);
+        Assert.Contains("Grace Kim approved version 1 of the description of work.", email.HtmlBody);
         Assert.Contains($"<a href=\"https://getrdone.test/staff/orders/{orderGuid}\">", email.HtmlBody);
     }
 

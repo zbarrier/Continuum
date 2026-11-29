@@ -20,7 +20,7 @@ using static GetRDone.Orders.Grains.Tests.Data.DescriptionOfWorkTestData;
 namespace GetRDone.Orders.Grains.Tests.OrderAggregate.Slices;
 
 /// <summary>
-///     Given/When/Then tests for the client who started the order approving the description of work that waits for their
+///     Given/When/Then tests for a Credit Approver of the order's client approving the description of work that waits for
 ///     approval. Each test uses a new order in the test tenant. The first test checks what applying the slice's event does
 ///     to the order state and the second checks every value of the event the slice records; the behavior tests follow.
 /// </summary>
@@ -65,7 +65,7 @@ public sealed class ApproveDescriptionOfWorkTests
             OrderShippedNoticeSent = false,
             DocumentRequests = new Dictionary<string, OrderDocumentRequest>(),
             DescriptionOfWork = (OrderDescriptionOfWork?)new OrderDescriptionOfWork(
-                DescriptionOfWorkTestData.DescriptionOfWorkId, 1, RequestedByUsers.ClientUser1.GetTenantUserId(),
+                DescriptionOfWorkTestData.DescriptionOfWorkId, 1,
                 Approved: true, NoticeSentVersion: null, ApprovedNoticeSent: false)
         }, state, strict: true);
     }
@@ -75,7 +75,7 @@ public sealed class ApproveDescriptionOfWorkTests
     {
         var before = DateTimeOffset.UtcNow;
 
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -92,7 +92,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_CarriesTheOrdersNumber()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted(AssignOrderNumberTestData.Assigned1(GrainId));
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -105,7 +105,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_ApprovesARevision()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted(Submitted(Command2, GrainId));
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1 with { DescriptionOfWorkVersion = 2 }));
@@ -117,7 +117,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_RejectsAVersionThatWasRevised()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted(Submitted(Command2, GrainId));
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -128,7 +128,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_RejectsADescriptionOfWorkThatIsAlreadyApproved()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted(Approved(GrainId));
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -140,24 +140,33 @@ public sealed class ApproveDescriptionOfWorkTests
         });
     }
 
+    // The Loan Officer who started the order and the client's Chief Lending Officer may not approve, nor may a Credit Approver
+    // of another client or the AMC's staff.
     [Theory]
-    [InlineData(nameof(RequestedByUsers.ClientUser2))]
+    [InlineData(nameof(RequestedByUsers.ClientUser1))]
+    [InlineData(nameof(RequestedByUsers.ChiefLendingOfficer1))]
+    [InlineData(nameof(RequestedByUsers.OtherCreditApprover1))]
     [InlineData(nameof(RequestedByUsers.Director1))]
     [InlineData(nameof(RequestedByUsers.TenantAdmin1))]
-    public async Task Approve_RejectsAUserWhoDidNotStartTheOrder(string userName)
+    public async Task Approve_RejectsAUserWhoIsNotACreditApproverOfTheOrdersClient(string userName)
     {
         GivenSignedIn(User(userName));
         await GivenSubmitted();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
 
-        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
+        ThenError<RequestError>(error =>
+        {
+            Assert.Equal(ErrorCodes.PermissionDenied, error.Code);
+            Assert.Equal("Only a Credit Approver of the order's client can approve its description of work.", error.GetFormattedMessage());
+        });
+        await ThenNoChanges();
     }
 
     [Fact]
     public async Task Approve_RejectsAnOrderWithoutADescriptionOfWork()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenAcknowledged();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -168,7 +177,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_RejectsAnotherDescriptionOfWork()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(
@@ -187,7 +196,7 @@ public sealed class ApproveDescriptionOfWorkTests
             nameof(ApproveDescriptionOfWorkCommand.DescriptionOfWorkId) => ApproveCommand1 with { DescriptionOfWorkId = "summit|dow" },
             _ => ApproveCommand1 with { DescriptionOfWorkVersion = 0 }
         };
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await GivenSubmitted();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(command));
@@ -198,7 +207,7 @@ public sealed class ApproveDescriptionOfWorkTests
     [Fact]
     public async Task Approve_RejectsAnOrderThatWasNotStarted()
     {
-        GivenSignedIn(RequestedByUsers.ClientUser1);
+        GivenSignedIn(RequestedByUsers.CreditApprover1);
         await Given();
 
         await When(() => Order.ApproveDescriptionOfWorkAsync(ApproveCommand1));
@@ -215,7 +224,9 @@ public sealed class ApproveDescriptionOfWorkTests
 
     private static ClaimsPrincipal User(string name) => name switch
     {
-        nameof(RequestedByUsers.ClientUser2) => RequestedByUsers.ClientUser2,
+        nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
+        nameof(RequestedByUsers.ChiefLendingOfficer1) => RequestedByUsers.ChiefLendingOfficer1,
+        nameof(RequestedByUsers.OtherCreditApprover1) => RequestedByUsers.OtherCreditApprover1,
         nameof(RequestedByUsers.Director1) => RequestedByUsers.Director1,
         nameof(RequestedByUsers.TenantAdmin1) => RequestedByUsers.TenantAdmin1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)

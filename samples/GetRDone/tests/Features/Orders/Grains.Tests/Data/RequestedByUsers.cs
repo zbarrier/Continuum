@@ -12,13 +12,31 @@ public static class RequestedByUsers
     /// <summary>The claim GetRDone.Identity uses for the user's tenant.</summary>
     public const string TenantIdClaim = "tenant_id";
 
-    /// <summary>John Doe, a client user of Lakeview Credit Union.</summary>
+    /// <summary>John Doe, a Loan Officer of Lakeview Credit Union, who starts orders.</summary>
     public static ClaimsPrincipal ClientUser1 { get; } = CreateUser(
-        "356fb80c-690a-48de-a9fd-0403a71ebd44", "johnDoe", "John", "Doe", "john.doe@lakeviewcu.example", UserRoles.Client);
+        "356fb80c-690a-48de-a9fd-0403a71ebd44", "johnDoe", "John", "Doe", "john.doe@lakeviewcu.example", UserRoles.ClientLoanOfficer);
 
-    /// <summary>Jane Doe, a client user of Harbor National Bank.</summary>
+    /// <summary>Jane Doe, a Loan Officer of Harbor National Bank.</summary>
     public static ClaimsPrincipal ClientUser2 { get; } = CreateUser(
-        "a89ce62a-ac8c-4023-bd49-19f3ef25bdb8", "janeDoe", "Jane", "Doe", "jane.doe@harbornational.example", UserRoles.Client);
+        "a89ce62a-ac8c-4023-bd49-19f3ef25bdb8", "janeDoe", "Jane", "Doe", "jane.doe@harbornational.example", UserRoles.ClientLoanOfficer);
+
+    /// <summary>Grace Kim, the Credit Approver of Lakeview Credit Union, who approves the descriptions of work of its orders.</summary>
+    public static ClaimsPrincipal CreditApprover1 { get; } = CreateUser(
+        "8c2e4a6f-1d3b-4f5e-9a7c-0b2d4f6e8a13", "graceKim", "Grace", "Kim", "grace.kim@lakeviewcu.example",
+        UserRoles.ClientCreditApprover);
+
+    /// <summary>Morgan Hale, the Credit Approver of Harbor National Bank, another client.</summary>
+    public static ClaimsPrincipal OtherCreditApprover1 { get; } = CreateUser(
+        "3f5a7c9e-2b4d-4e6f-8a0c-1d3e5f7a9b25", "morganHale", "Morgan", "Hale", "morgan.hale@harbornational.example",
+        UserRoles.ClientCreditApprover);
+
+    /// <summary>
+    ///     Diane Carter, the Chief Lending Officer of Lakeview Credit Union, who may view its orders but not enter or act on
+    ///     them.
+    /// </summary>
+    public static ClaimsPrincipal ChiefLendingOfficer1 { get; } = CreateUser(
+        "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d47", "dianeCarter", "Diane", "Carter", "diane.carter@lakeviewcu.example",
+        UserRoles.ClientChiefLendingOfficer);
 
     /// <summary>Tommy Jones, the AMC's Client Services Director, who is not a client user and assigns orders.</summary>
     public static ClaimsPrincipal Director1 { get; } = CreateUser(
@@ -53,11 +71,11 @@ public static class RequestedByUsers
         "2a6c8e0b-4d1f-4c3a-b5e7-9f0a2c4e6b18", "owenHart", "Owen", "Hart", "owen.hart@cedarpoint.example", UserRoles.Vendor);
 
     /// <summary>
-    ///     A client user with a new ID, for tests of per-user read models that must start empty even though the test cluster
+    ///     A Loan Officer with a new ID, for tests of per-user read models that must start empty even though the test cluster
     ///     is shared.
     /// </summary>
     public static ClaimsPrincipal NewClientUser() => CreateUser(
-        Guid.NewGuid().ToString(), "newClient", "New", "Client", "new.client@lakeviewcu.example", UserRoles.Client);
+        Guid.NewGuid().ToString(), "newClient", "New", "Client", "new.client@lakeviewcu.example", UserRoles.ClientLoanOfficer);
 
     /// <summary>
     ///     Copies <paramref name="user"/> as a user of <paramref name="tenantId"/>, for tests of another tenant's grains, which

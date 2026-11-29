@@ -262,13 +262,12 @@ public sealed record OrderDocumentRequest(
     bool NoticeSent,
     bool Provided);
 
-/// <summary>The order's description of work: its latest version, who approves it, and how far it is.</summary>
-/// <param name="NoticeSentVersion">The latest version the client was emailed to approve, or null until the first is.</param>
+/// <summary>The order's description of work: its latest version and how far it is.</summary>
+/// <param name="NoticeSentVersion">The latest version the client's Credit Approvers were emailed to approve, or null until the first is.</param>
 [GenerateSerializer, Immutable]
 public sealed record OrderDescriptionOfWork(
     string Id,
     int Version,
-    string ApproverUserId,
     bool Approved,
     int? NoticeSentVersion,
     bool ApprovedNoticeSent);

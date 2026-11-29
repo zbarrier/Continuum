@@ -50,9 +50,12 @@ internal static class DemoSeedData
         Automation(AutomationUser.VendorAssignmentNotifier, "vendor-assignment-notifier@summitvaluation.example"),
         Automation(AutomationUser.ReportDeliveredNotifier, "report-delivered-notifier@summitvaluation.example"),
         Automation(AutomationUser.OrderShippedNotifier, "order-shipped-notifier@summitvaluation.example"),
-        ClientUser(RobertSinclairUserId, "Robert Sinclair", "Chief Lending Officer", "robert.sinclair@riverbendbank.example", null),
-        ClientUser(AlexRiveraUserId, "Alex Rivera", "Loan Officer", "alex.rivera@riverbendbank.example", RobertSinclairUserId),
-        ClientUser(TaylorBrooksUserId, "Taylor Brooks", "Credit Approver", "tbrooks@riverbendbank.example", RobertSinclairUserId),
+        ClientUser(RobertSinclairUserId, "Robert Sinclair", "Chief Lending Officer", "robert.sinclair@riverbendbank.example",
+            UserRoles.ClientChiefLendingOfficer, null),
+        ClientUser(AlexRiveraUserId, "Alex Rivera", "Loan Officer", "alex.rivera@riverbendbank.example", UserRoles.ClientLoanOfficer,
+            RobertSinclairUserId),
+        ClientUser(TaylorBrooksUserId, "Taylor Brooks", "Credit Approver", "tbrooks@riverbendbank.example", UserRoles.ClientCreditApprover,
+            RobertSinclairUserId),
         new(MarkNolanUserId, OrganizationKind.Vendor, NorthstarAppraisalGroupVendorId, "Mark Nolan", "Owner, Certified General Appraiser",
             "mark@northstarappraisal.example", [UserRoles.Vendor], null)
     ];
@@ -64,9 +67,9 @@ internal static class DemoSeedData
         => new(account.GetTenantUserId(TenantId), OrganizationKind.Tenant, TenantId, account.DisplayName, "Automation", email,
             [AutomationUser.Role], null);
 
-    private static DemoUser ClientUser(string userId, string displayName, string title, string email, string? reportsToUserId)
-        => new(userId, OrganizationKind.Client, RiverbendBankAndTrustClientId, displayName, title, email, [UserRoles.Client],
-            reportsToUserId);
+    private static DemoUser ClientUser(
+        string userId, string displayName, string title, string email, string role, string? reportsToUserId)
+        => new(userId, OrganizationKind.Client, RiverbendBankAndTrustClientId, displayName, title, email, [role], reportsToUserId);
 }
 
 /// <summary>A user <see cref="StartupSeeder"/> adds to the organization of <paramref name="Kind"/>.</summary>

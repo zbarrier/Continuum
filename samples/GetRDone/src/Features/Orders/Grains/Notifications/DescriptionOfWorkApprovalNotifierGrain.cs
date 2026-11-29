@@ -7,7 +7,7 @@ using Continuum.Streaming;
 using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
-using GetRDone.Organizations.Abstractions.UserAggregate;
+using GetRDone.Orders.Abstractions.ReadModels;
 using GetRDone.SharedKernel;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -24,14 +24,14 @@ namespace GetRDone.Orders.Grains.Notifications;
 public interface IDescriptionOfWorkApprovalNotifierGrain : IGrainWithStringKey;
 
 /// <summary>
-///     Emails the client who approves the order's description of work a link to the order when a version is submitted for
-///     their approval, then records on the order that the notice was sent, signed in as
+///     Emails the Credit Approvers of the order's client a link to the order when a version of its description of work is
+///     submitted for their approval, then records on the order that the notice was sent, signed in as
 ///     <see cref="AutomationUser.DescriptionOfWorkApprovalNotifier"/>.
 /// </summary>
 /// <remarks>
-///     It works like the <see cref="DocumentRequestNotifierGrain"/>. It asks the order whether the version's notice is due
-///     before it emails, so a redelivered submission isn't emailed twice, and a version that was revised or approved
-///     since isn't emailed at all.
+///     It works like the <see cref="VendorAssignmentNotifierGrain"/>: the Credit Approvers come from the tenant's user
+///     directory. It asks the order whether the version's notice is due before it emails, so a redelivered submission isn't
+///     emailed twice, and a version that was revised or approved since isn't emailed at all.
 /// </remarks>
 [GrainType("descriptionOfWorkApprovalNotifier")]
 [ImplicitStreamSubscription(NotificationReactors.OrderNamespace)]
@@ -84,21 +84,15 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
     private async Task SendNoticeAsync(string tenantId, string orderId, DescriptionOfWorkSubmitted submitted)
     {
         var version = submitted.DescriptionOfWorkVersion;
-        var user = await GrainFactory.GetGrain<IUserGrain>(submitted.ApproverUserId).GetUserAsync();
-        if (user.IsFailure)
+        var users = await GrainFactory.GetUserDirectoryGrain(tenantId).GetUsersAsync();
+        var recipients = users
+            .Where(user => user.ClientId == submitted.ClientId
+                && user.Roles.Contains(UserRoles.ClientCreditApprover)
+                && EmailAddress.Create(user.Email).IsSuccess)
+            .ToArray();
+        if (recipients.Length == 0)
         {
-            if (user.Error.Code == ErrorCodes.NotFound)
-            {
-                LogNoRecipient(orderId, version, submitted.ApproverUserId);
-                return;
-            }
-            HandleFailure(orderId, version, user.Error);
-            return;
-        }
-        var recipient = user.Value;
-        if (EmailAddress.Create(recipient.Email).IsFailure)
-        {
-            LogInvalidRecipientEmail(orderId, version, recipient.UserId);
+            LogNoRecipients(orderId, version, submitted.ClientId);
             return;
         }
 
@@ -117,18 +111,23 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
         var subject = submitted.OrderNumber is { } orderNumber
             ? $"Order {orderNumber}: please approve the description of work"
             : "Your order: please approve the description of work";
-        var body = $"<p>Hi {WebUtility.HtmlEncode(recipient.DisplayName)},</p>"
-            + (version == DescriptionOfWorkVersion.MinValue
-                ? "<p>The description of work for your order is ready for your approval.</p>"
-                : $"<p>The description of work for your order was revised (version {version}) and is ready for your approval.</p>");
-        if (OrderUrl(orderId) is { } orderUrl)
+        var orderUrl = OrderUrl(orderId);
+        foreach (var recipient in recipients)
         {
-            body += $"<p><a href=\"{WebUtility.HtmlEncode(orderUrl)}\">Review the description of work</a></p>";
+            var body = $"<p>Hi {WebUtility.HtmlEncode(recipient.DisplayName)},</p>"
+                + (version == DescriptionOfWorkVersion.MinValue
+                    ? "<p>The description of work for your order is ready for your approval.</p>"
+                    : $"<p>The description of work for your order was revised (version {version}) and is ready for your approval.</p>");
+            if (orderUrl is not null)
+            {
+                body += $"<p><a href=\"{WebUtility.HtmlEncode(orderUrl)}\">Review the description of work</a></p>";
+            }
+            await _emailSender.SendAsync(new EmailMessage(recipient.Email, subject, body));
         }
-        await _emailSender.SendAsync(new EmailMessage(recipient.Email, subject, body));
 
         var recorded = await order.SendDescriptionOfWorkSubmittedNoticeAsync(new SendDescriptionOfWorkSubmittedNoticeCommand(
-            submitted.DescriptionOfWorkId, version, recipient.UserId, recipient.Email, subject));
+            submitted.DescriptionOfWorkId, version,
+            recipients.Select(recipient => new ClientNoticeRecipient(recipient.UserId, recipient.Email)).ToArray(), subject));
         if (recorded.IsFailure)
         {
             HandleFailure(orderId, version, recorded.Error);
@@ -160,11 +159,8 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
     [LoggerMessage(Level = LogLevel.Error, Message = "The Description of Work Approval Notifier of order {OrderId} ignored an event for order {EventOrderId}.")]
     private partial void LogEventForAnotherOrder(string orderId, string eventOrderId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: user {RecipientUserId} was not found.")]
-    private partial void LogNoRecipient(string orderId, int version, string recipientUserId);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: user {RecipientUserId} has no valid email address.")]
-    private partial void LogInvalidRecipientEmail(string orderId, int version, string recipientUserId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "No notice was sent for version {Version} of the description of work of order {OrderId}: client {ClientId} has no Credit Approvers with a valid email address.")]
+    private partial void LogNoRecipients(string orderId, int version, string clientId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The notice of version {Version} of the description of work of order {OrderId} failed and will be retried: {Error}")]
     private partial void LogNoticeNotRecordedRetrying(string orderId, int version, Error error);

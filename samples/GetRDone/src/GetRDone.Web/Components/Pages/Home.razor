@@ -4,14 +4,14 @@
 <PageTitle>Home · Get-R-Done</PageTitle>
 
 @* Everyone lands here; each role gets its own home. *@
-<AuthorizeView Roles="@UserRoles.Client">
+<AuthorizeView Roles="@StaffRoles.AnyStaff">
     <Authorized>
-        <ClientHome />
+        <StaffHome />
     </Authorized>
     <NotAuthorized>
-        <AuthorizeView Roles="@StaffRoles.AnyStaff" Context="staff">
+        <AuthorizeView Roles="@ClientRoles.AnyClient" Context="client">
             <Authorized>
-                <StaffHome />
+                <ClientHome />
             </Authorized>
             <NotAuthorized>
                 <AuthorizeView Roles="@UserRoles.Vendor" Context="vendor">

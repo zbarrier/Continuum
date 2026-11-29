@@ -44,7 +44,7 @@ public sealed partial class OrderGrain
                     DescriptionOfWorkId = descriptionOfWorkId!,
                     DescriptionOfWorkVersion = (int)version!,
                     DescriptionOfWorkHtml = html!,
-                    ApproverUserId = State.StartedBy!,
+                    ClientId = State.ClientId!,
                     OrderNumber = State.OrderNumber,
                     InitiatedBy = initiatedBy!,
                     OccurredAt = DateTimeOffset.UtcNow
@@ -62,7 +62,7 @@ public sealed partial class OrderState
         DescriptionOfWork = DescriptionOfWork is { } current
             ? current with { Version = evt.DescriptionOfWorkVersion }
             : new OrderDescriptionOfWork(
-                evt.DescriptionOfWorkId, evt.DescriptionOfWorkVersion, evt.ApproverUserId,
+                evt.DescriptionOfWorkId, evt.DescriptionOfWorkVersion,
                 Approved: false, NoticeSentVersion: null, ApprovedNoticeSent: false);
     }
 }

@@ -32,7 +32,7 @@ public sealed class AddClientUserTests(OrganizationsCluster fixture) : UserGrain
                 DisplayName = "Alex Rivera",
                 Title = "Loan Officer",
                 Email = "alex.rivera@riverbendbank.example",
-                Roles = new[] { UserRoles.Client },
+                Roles = new[] { UserRoles.ClientLoanOfficer },
                 ReportsToUserId = managerId,
                 InitiatedBy = Data.SeedScriptUserId,
                 recorded.OccurredAt
@@ -129,5 +129,5 @@ public sealed class AddClientUserTests(OrganizationsCluster fixture) : UserGrain
     }
 
     private static AddClientUserCommand Command(string clientId, string? reportsToUserId) => new(
-        clientId, "Alex Rivera", "Loan Officer", "alex.rivera@riverbendbank.example", [UserRoles.Client], reportsToUserId);
+        clientId, "Alex Rivera", "Loan Officer", "alex.rivera@riverbendbank.example", [UserRoles.ClientLoanOfficer], reportsToUserId);
 }

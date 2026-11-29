@@ -8,9 +8,10 @@ namespace GetRDone.Orders.Abstractions.OrderAggregate;
 public partial interface IOrderGrain : IEventDrivenStateMachineGrain
 {
     /// <summary>
-    ///     Submits the order's description of work for the approval of the client who started the order, or a revision of it
-    ///     while it waits for approval. The staff member the order is assigned to, or anyone who may assign orders, may
-    ///     submit once the order is acknowledged; the Description of Work Approval Notifier then emails the client.
+    ///     Submits the order's description of work for the approval of a Credit Approver of the order's client, or a revision of
+    ///     it while it waits for approval. The staff member the order is assigned to, or anyone who may assign orders, may
+    ///     submit once the order is acknowledged; the Description of Work Approval Notifier then emails the client's Credit
+    ///     Approvers.
     /// </summary>
     Task<Result<SubmitDescriptionOfWorkResponse>> SubmitDescriptionOfWorkAsync(SubmitDescriptionOfWorkCommand command);
 }
@@ -29,10 +30,10 @@ public sealed record SubmitDescriptionOfWorkCommand(
 [Alias("Orders.SubmitDescriptionOfWorkResponse.V1"), GenerateSerializer, Immutable]
 public sealed class SubmitDescriptionOfWorkResponse(IReadOnlyList<IChange> changes, int version) : CommandResponseWithChangesBase(changes, version);
 
-/// <summary>A version of the order's description of work was submitted for the approval of the client who started the order.</summary>
+/// <summary>A version of the order's description of work was submitted for the approval of a Credit Approver of the order's client.</summary>
 /// <remarks>
-///     It carries the order's number, when it has one, so the Description of Work Approval Notifier can name the order in
-///     its email without reading the order.
+///     It carries the order's client and number, when it has one, so the Description of Work Approval Notifier can find the
+///     client's Credit Approvers and name the order in its email without reading the order.
 /// </remarks>
 [Alias("Orders.DescriptionOfWorkSubmitted.V1"), DomainEventType("Orders.DescriptionOfWorkSubmitted.V1"), GenerateSerializer, Immutable]
 public sealed class DescriptionOfWorkSubmitted : OrderEvent
@@ -44,8 +45,8 @@ public sealed class DescriptionOfWorkSubmitted : OrderEvent
     /// <summary>The sanitized HTML of the description of work.</summary>
     [Id(3)] public required string DescriptionOfWorkHtml { get; init; }
 
-    /// <summary>The client user who started the order, who approves the description of work.</summary>
-    [Id(4)] public required string ApproverUserId { get; init; }
+    /// <summary>The order's client, whose Credit Approvers approve the description of work.</summary>
+    [Id(4)] public required string ClientId { get; init; }
 
     [Id(5)] public long? OrderNumber { get; init; }
 }

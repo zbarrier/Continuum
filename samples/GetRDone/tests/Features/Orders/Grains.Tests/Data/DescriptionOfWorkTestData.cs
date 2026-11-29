@@ -6,8 +6,9 @@ namespace GetRDone.Orders.Grains.Tests.Data;
 
 /// <summary>
 ///     The description of work: Director1, who <c>OrderAssigned1</c> assigns the order to, submits it for the approval of
-///     ClientUser1, who started <c>DraftStarted1</c>, then revises it. The approval and the notices follow from the
-///     submissions, so they never drift apart.
+///     Lakeview Credit Union, whose Loan Officer ClientUser1 started <c>DraftStarted1</c>, then revises it, and the client's
+///     Credit Approver CreditApprover1 approves it. The approval and the notices follow from the submissions, so they never
+///     drift apart.
 /// </summary>
 public static class DescriptionOfWorkTestData
 {
@@ -20,12 +21,12 @@ public static class DescriptionOfWorkTestData
         + "<ol><li data-list=\"bullet\"><span class=\"ql-ui\"></span>Interior photos</li>"
         + "<li data-list=\"bullet\" class=\"ql-indent-1\"><span class=\"ql-ui\"></span>Three comparable sales</li></ol>");
 
-    /// <summary>Director1 revises <see cref="Command1"/> before ClientUser1 approves it.</summary>
+    /// <summary>Director1 revises <see cref="Command1"/> before CreditApprover1 approves it.</summary>
     public static SubmitDescriptionOfWorkCommand Command2 { get; } = new(
         DescriptionOfWorkId, 2,
         "<p>Appraise the <strong>interior and exterior</strong> of 48 Birch Hollow Rd, including the detached garage.</p>");
 
-    /// <summary>ClientUser1 approves the first version.</summary>
+    /// <summary>CreditApprover1 approves the first version.</summary>
     public static ApproveDescriptionOfWorkCommand ApproveCommand1 { get; } = new(DescriptionOfWorkId, 1);
 
     /// <summary>The event the order grain records when Director1 sends <see cref="Command1"/>.</summary>
@@ -40,22 +41,23 @@ public static class DescriptionOfWorkTestData
         DescriptionOfWorkId = command.DescriptionOfWorkId,
         DescriptionOfWorkVersion = command.DescriptionOfWorkVersion,
         DescriptionOfWorkHtml = command.DescriptionOfWorkHtml,
-        ApproverUserId = RequestedByUsers.ClientUser1.GetTenantUserId(),
+        ClientId = TestData.LakeviewCreditUnionClientId,
         OrderNumber = orderNumber,
         InitiatedBy = RequestedByUsers.Director1.GetTenantUserId(),
         OccurredAt = occurredAt ?? TestData.At
     };
 
-    /// <summary>The event the order grain records when ClientUser1 approves <paramref name="version"/>.</summary>
+    /// <summary>The event the order grain records when CreditApprover1 approves <paramref name="version"/>.</summary>
     public static DescriptionOfWorkApproved Approved(
         string orderId, int version = 1, long? orderNumber = null, DateTimeOffset? occurredAt = null) => new()
     {
         OrderId = orderId,
         DescriptionOfWorkId = DescriptionOfWorkId,
         DescriptionOfWorkVersion = version,
+        ApproverUserId = RequestedByUsers.CreditApprover1.GetTenantUserId(),
         AssignedToUserId = RequestedByUsers.Director1.GetTenantUserId(),
         OrderNumber = orderNumber,
-        InitiatedBy = RequestedByUsers.ClientUser1.GetTenantUserId(),
+        InitiatedBy = RequestedByUsers.CreditApprover1.GetTenantUserId(),
         OccurredAt = occurredAt ?? TestData.At
     };
 
@@ -64,9 +66,12 @@ public static class DescriptionOfWorkTestData
         ? $"Order {number}: please approve the description of work"
         : "Your order: please approve the description of work";
 
-    /// <summary>The notice the Description of Work Approval Notifier records after emailing ClientUser1 about <paramref name="version"/>.</summary>
+    /// <summary>
+    ///     The notice the Description of Work Approval Notifier records after emailing CreditApprover1, Lakeview Credit Union's
+    ///     only Credit Approver, about <paramref name="version"/>.
+    /// </summary>
     public static SendDescriptionOfWorkSubmittedNoticeCommand SubmittedNoticeCommand(int version = 1, long? orderNumber = null) => new(
-        DescriptionOfWorkId, version, TestData.ClientUser1.UserId, TestData.ClientUser1.Email, SubmittedNoticeSubject(orderNumber));
+        DescriptionOfWorkId, version, [CreditApprover1Recipient], SubmittedNoticeSubject(orderNumber));
 
     /// <summary>The event the order grain records when the automation records <see cref="SubmittedNoticeCommand"/>.</summary>
     public static DescriptionOfWorkSubmittedNoticeSent SubmittedNoticeSent(
@@ -75,12 +80,13 @@ public static class DescriptionOfWorkTestData
         OrderId = orderId,
         DescriptionOfWorkId = DescriptionOfWorkId,
         DescriptionOfWorkVersion = version,
-        RecipientUserId = TestData.ClientUser1.UserId,
-        RecipientEmail = TestData.ClientUser1.Email,
+        Recipients = [CreditApprover1Recipient],
         Subject = SubmittedNoticeSubject(orderNumber),
         InitiatedBy = AutomationUser.DescriptionOfWorkApprovalNotifier.GetTenantUserId(TestData.TenantId),
         OccurredAt = occurredAt ?? TestData.At
     };
+
+    private static ClientNoticeRecipient CreditApprover1Recipient => new(TestData.CreditApprover1.UserId, TestData.CreditApprover1.Email);
 
     /// <summary>The subject the Description of Work Approved Notifier gives its notice.</summary>
     public static string ApprovedNoticeSubject(long? orderNumber) => orderNumber is { } number

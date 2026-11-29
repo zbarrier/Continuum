@@ -61,10 +61,23 @@ public static class TestData
         "summit|4b7e1d03", 1, "Commercial Appraisal", [NarrativeAppraisal, RestrictedAppraisal]);
 
     public static UserDirectoryEntry ClientUser1 { get; } = DirectoryEntry(
-        RequestedByUsers.ClientUser1, "Loan Officer", LakeviewCreditUnionName, UserRoles.Client, LakeviewCreditUnionClientId);
+        RequestedByUsers.ClientUser1, "Loan Officer", LakeviewCreditUnionName, UserRoles.ClientLoanOfficer, LakeviewCreditUnionClientId);
 
     public static UserDirectoryEntry ClientUser2 { get; } = DirectoryEntry(
-        RequestedByUsers.ClientUser2, "Loan Processor", HarborNationalBankName, UserRoles.Client, HarborNationalBankClientId);
+        RequestedByUsers.ClientUser2, "Loan Officer", HarborNationalBankName, UserRoles.ClientLoanOfficer, HarborNationalBankClientId);
+
+    /// <summary>Grace Kim, Lakeview Credit Union's Credit Approver, who is emailed to approve its descriptions of work.</summary>
+    public static UserDirectoryEntry CreditApprover1 { get; } = DirectoryEntry(
+        RequestedByUsers.CreditApprover1, "Credit Approver", LakeviewCreditUnionName, UserRoles.ClientCreditApprover,
+        LakeviewCreditUnionClientId);
+
+    public static UserDirectoryEntry OtherCreditApprover1 { get; } = DirectoryEntry(
+        RequestedByUsers.OtherCreditApprover1, "Credit Approver", HarborNationalBankName, UserRoles.ClientCreditApprover,
+        HarborNationalBankClientId);
+
+    public static UserDirectoryEntry ChiefLendingOfficer1 { get; } = DirectoryEntry(
+        RequestedByUsers.ChiefLendingOfficer1, "Chief Lending Officer", LakeviewCreditUnionName, UserRoles.ClientChiefLendingOfficer,
+        LakeviewCreditUnionClientId);
 
     /// <summary>Tommy Jones, the test tenant's Client Services Director, who is told about new orders.</summary>
     public static UserDirectoryEntry Director1 { get; } = DirectoryEntry(
@@ -104,8 +117,8 @@ public static class TestData
 
     public static UserDirectoryEntry[] Users { get; } =
     [
-        ClientUser1, ClientUser2, Director1, Manager1, Specialist1, TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2,
-        OtherVendorUser1
+        ClientUser1, ClientUser2, CreditApprover1, OtherCreditApprover1, ChiefLendingOfficer1, Director1, Manager1, Specialist1,
+        TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2, OtherVendorUser1
     ];
 
     public static FeePanelVendor[] Vendors { get; } = [RidgeAppraisalGroup, CedarPointAppraisals];

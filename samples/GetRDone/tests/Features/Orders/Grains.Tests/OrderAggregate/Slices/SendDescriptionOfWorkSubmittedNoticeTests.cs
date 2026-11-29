@@ -62,7 +62,7 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
     }
 
     [Fact]
-    public async Task Send_RecordsTheNoticeSentToTheClient()
+    public async Task Send_RecordsTheNoticeSentToTheClientsCreditApprovers()
     {
         var before = DateTimeOffset.UtcNow;
 
@@ -132,16 +132,42 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.NotFound, error.Code));
     }
 
+    // The Loan Officer who started the order, the client's Chief Lending Officer and a Credit Approver of another client don't
+    // approve the order's description of work.
+    [Theory]
+    [InlineData(nameof(TestData.ClientUser1))]
+    [InlineData(nameof(TestData.ChiefLendingOfficer1))]
+    [InlineData(nameof(TestData.OtherCreditApprover1))]
+    public async Task Send_RejectsARecipientWhoIsNotACreditApproverOfTheOrdersClient(string userName)
+    {
+        var user = userName switch
+        {
+            nameof(TestData.ClientUser1) => TestData.ClientUser1,
+            nameof(TestData.ChiefLendingOfficer1) => TestData.ChiefLendingOfficer1,
+            _ => TestData.OtherCreditApprover1
+        };
+        GivenSignedIn(Automation);
+        await GivenSubmitted();
+
+        await When(() => Order.SendDescriptionOfWorkSubmittedNoticeAsync(SubmittedNoticeCommand() with
+        {
+            Recipients = [.. SubmittedNoticeCommand().Recipients, new ClientNoticeRecipient(user.UserId, user.Email)]
+        }));
+
+        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.InvalidArgument, error.Code));
+        await ThenNoChanges();
+    }
+
     [Fact]
-    public async Task Send_RejectsARecipientWhoDoesNotApproveTheDescriptionOfWork()
+    public async Task Send_RejectsANoticeWithoutRecipients()
     {
         GivenSignedIn(Automation);
         await GivenSubmitted();
 
-        await When(() => Order.SendDescriptionOfWorkSubmittedNoticeAsync(
-            SubmittedNoticeCommand() with { RecipientUserId = TestData.ClientUser2.UserId, RecipientEmail = TestData.ClientUser2.Email }));
+        await When(() => Order.SendDescriptionOfWorkSubmittedNoticeAsync(SubmittedNoticeCommand() with { Recipients = [] }));
 
-        ThenError<RequestError>(error => Assert.Equal(ErrorCodes.InvalidArgument, error.Code));
+        ThenError<ValidationError>(error =>
+            Assert.Equal(nameof(SendDescriptionOfWorkSubmittedNoticeCommand.Recipients), Assert.Single(error.Entries).Target));
     }
 
     [Fact]
@@ -150,10 +176,12 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
         GivenSignedIn(Automation);
         await GivenSubmitted();
 
-        await When(() => Order.SendDescriptionOfWorkSubmittedNoticeAsync(SubmittedNoticeCommand() with { RecipientEmail = "not an email" }));
+        await When(() => Order.SendDescriptionOfWorkSubmittedNoticeAsync(SubmittedNoticeCommand() with
+        {
+            Recipients = [SubmittedNoticeCommand().Recipients[0] with { Email = "not an email" }]
+        }));
 
-        ThenError<ValidationError>(error =>
-            Assert.Equal(nameof(SendDescriptionOfWorkSubmittedNoticeCommand.RecipientEmail), Assert.Single(error.Entries).Target));
+        ThenError<ValidationError>(error => Assert.Equal("Recipients[0].Email", Assert.Single(error.Entries).Target));
     }
 
     [Fact]
@@ -234,12 +262,12 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
 
     /// <summary>
     ///     Checks the reaction the harness bypasses: the submission, produced on the order's notification stream as the
-    ///     stream provider delivers it, has the Description of Work Approval Notifier email the client a link to the order and
-    ///     record the notice on the order. It is published signed out, as the stream provider delivers it with no signed-in
-    ///     user.
+    ///     stream provider delivers it, has the Description of Work Approval Notifier email the client's Credit Approver a link
+    ///     to the order and record the notice on the order. It is published signed out, as the stream provider delivers it with
+    ///     no signed-in user. Lakeview Credit Union's Loan Officer and Chief Lending Officer aren't emailed.
     /// </summary>
     [Fact]
-    public async Task DescriptionOfWorkSubmitted_EmailsTheClientALinkToTheOrderAndRecordsTheNotice()
+    public async Task DescriptionOfWorkSubmitted_EmailsTheClientsCreditApproverALinkToTheOrderAndRecordsTheNotice()
     {
         var orderNumber = NextOrderNumber();
         var before = DateTimeOffset.UtcNow;
@@ -254,15 +282,15 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
         Assert.Equivalent(SubmittedNoticeSent(GrainId, 1, orderNumber, notice.OccurredAt), notice, strict: true);
         var email = Assert.Single(EmailsAbout(orderNumber));
         TenantKey.Split(GrainId, out _, out var orderGuid);
-        Assert.Equal(TestData.ClientUser1.Email, email.To);
+        Assert.Equal(TestData.CreditApprover1.Email, email.To);
         Assert.Equal(SubmittedNoticeSubject(orderNumber), email.Subject);
-        Assert.Contains("Hi John Doe,", email.HtmlBody);
+        Assert.Contains("Hi Grace Kim,", email.HtmlBody);
         Assert.Contains("is ready for your approval", email.HtmlBody);
         Assert.Contains($"<a href=\"https://getrdone.test/orders/{orderGuid}\">", email.HtmlBody);
     }
 
     [Fact]
-    public async Task DescriptionOfWorkSubmitted_TellsTheClientARevisionIsReady()
+    public async Task DescriptionOfWorkSubmitted_TellsTheCreditApproverARevisionIsReady()
     {
         var orderNumber = NextOrderNumber();
         GivenSignedIn(Automation);
@@ -280,12 +308,12 @@ public sealed class SendDescriptionOfWorkSubmittedNoticeTests
     }
 
     /// <summary>
-    ///     A version that was revised before its submission is delivered isn't emailed: the client is emailed about the
-    ///     revision instead. The revision follows it on the stream; the stream provider delivers one order's events one after
-    ///     another, so once the revision's notice is recorded, the delivery before it was handled.
+    ///     A version that was revised before its submission is delivered isn't emailed: the Credit Approver is emailed about
+    ///     the revision instead. The revision follows it on the stream; the stream provider delivers one order's events one
+    ///     after another, so once the revision's notice is recorded, the delivery before it was handled.
     /// </summary>
     [Fact]
-    public async Task DescriptionOfWorkSubmitted_DoesNotEmailTheClientAboutAVersionThatWasRevised()
+    public async Task DescriptionOfWorkSubmitted_DoesNotEmailTheCreditApproverAboutAVersionThatWasRevised()
     {
         var orderNumber = NextOrderNumber();
         GivenSignedIn(Automation);

@@ -58,7 +58,7 @@ internal static class OrderDocumentDownloads
         var user = httpContext.User;
         var tenantId = user.FindFirst("tenant_id")?.Value;
         Reader? reader = StaffRoles.Staff.Any(user.IsInRole) ? Reader.Staff
-            : user.IsInRole(UserRoles.Client) ? Reader.Client
+            : ClientRoles.Client.Any(user.IsInRole) ? Reader.Client
             : user.IsInRole(UserRoles.Vendor) ? Reader.Vendor
             : null;
         if (string.IsNullOrEmpty(tenantId) || reader is null)

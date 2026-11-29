@@ -307,7 +307,7 @@ public sealed class OrderDetailsTests
         {
             Assert.Equal(StaffOrderStatus.DescriptionOfWorkApproved, details.Status);
             Assert.True(details.DescriptionOfWork!.Approved);
-            Assert.Equal("Description of work version 1 approved by John Doe", details.Timeline[0].Entry);
+            Assert.Equal("Description of work version 1 approved by Grace Kim", details.Timeline[0].Entry);
             Assert.Equal(OrderActions.RequestDocument | OrderActions.AssignVendor, details.AllowedActions);
         });
     }

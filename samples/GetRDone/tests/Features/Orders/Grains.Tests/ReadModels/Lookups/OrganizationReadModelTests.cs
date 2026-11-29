@@ -55,7 +55,7 @@ public sealed class OrganizationReadModelTests(OrdersCluster fixture) : IClassFi
             new UserDirectoryEntry(TenantUserId, "Tommy Jones", "Client Services Director", "Summit Valuation",
                 "tommy.jones@summitvaluation.example", [UserRoles.ClientServicesDirector], null, null),
             new UserDirectoryEntry(ClientUserId, "John Doe", "Loan Officer", "Lakeview Credit Union",
-                "john.doe@lakeviewcu.example", [UserRoles.Client], ClientId, null),
+                "john.doe@lakeviewcu.example", [UserRoles.ClientLoanOfficer], ClientId, null),
             new UserDirectoryEntry(VendorUserId, "Ryan Brooks", "Appraiser", "Ridge Appraisal Group",
                 "ryan.brooks@ridgeappraisal.example", [UserRoles.Vendor], null, VendorId)
         }, await UsersAsync(), strict: true);
@@ -162,7 +162,7 @@ public sealed class OrganizationReadModelTests(OrdersCluster fixture) : IClassFi
     private ClientUserAdded ClientUserAdded(string? userId = null, string? clientId = null) => new()
     {
         UserId = userId ?? ClientUserId, ClientId = clientId ?? ClientId, DisplayName = "John Doe", Title = "Loan Officer",
-        Email = "john.doe@lakeviewcu.example", Roles = [UserRoles.Client], InitiatedBy = SeedScript(), OccurredAt = TestData.At
+        Email = "john.doe@lakeviewcu.example", Roles = [UserRoles.ClientLoanOfficer], InitiatedBy = SeedScript(), OccurredAt = TestData.At
     };
 
     private VendorUserAdded VendorUserAdded() => new()
