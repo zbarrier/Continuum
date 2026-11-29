@@ -70,26 +70,24 @@ public static class IdentitySeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         foreach (var person in People)
         {
-            await EnsureUserAsync(userManager, person.Email, person.DisplayName, person.Role, DemoTenant, person.UserId);
+            await EnsureUserAsync(userManager, person, DemoPassword);
         }
-        // Self-registered vendors are in the global vendor pool, not a tenant.
-        await EnsureUserAsync(userManager, "vendor@getrdone.local", "Val Vendor", GetRDoneRoles.Vendor, tenantId: null);
 
         // The service accounts have no password, so nobody can sign in as them; the silo and the worker sign them in themselves.
         foreach (var account in ServiceAccounts)
         {
-            await EnsureUserAsync(userManager, account.Email, account.DisplayName, account.Role, DemoTenant, account.UserId, password: null);
+            await EnsureUserAsync(userManager, account, password: null);
         }
     }
 
     /// <summary>
-    ///     Creates the user with exactly <paramref name="role"/>, or gives an existing user that role in place of their others,
-    ///     so a demo user whose role changed gets the new one without the database being reset.
+    ///     Creates the demo user in <see cref="DemoTenant"/> with exactly their role, or gives an existing user that role in place of
+    ///     their others, so a demo user whose role changed gets the new one without the database being reset.
     /// </summary>
-    private static async Task EnsureUserAsync(UserManager<ApplicationUser> userManager, string email, string displayName, string role,
-        string? tenantId, string? userId = null, string? password = DemoPassword)
+    private static async Task EnsureUserAsync(UserManager<ApplicationUser> userManager, DemoUser demoUser, string? password)
     {
-        if (await userManager.FindByEmailAsync(email) is { } existing)
+        var role = demoUser.Role;
+        if (await userManager.FindByEmailAsync(demoUser.Email) is { } existing)
         {
             var roles = await userManager.GetRolesAsync(existing);
             var otherRoles = roles.Where(item => item != role).ToArray();
@@ -106,16 +104,13 @@ public static class IdentitySeeder
 
         var user = new ApplicationUser
         {
-            UserName = email,
-            Email = email,
+            Id = demoUser.UserId,
+            UserName = demoUser.Email,
+            Email = demoUser.Email,
             EmailConfirmed = true,
-            DisplayName = displayName,
-            TenantId = tenantId,
+            DisplayName = demoUser.DisplayName,
+            TenantId = DemoTenant,
         };
-        if (userId is not null)
-        {
-            user.Id = userId;
-        }
 
         EnsureSucceeded(password is null
             ? await userManager.CreateAsync(user)

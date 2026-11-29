@@ -137,7 +137,7 @@ public sealed record OrderDocumentRequestSummary(
     string Message,
     DateTimeOffset RequestedAt);
 
-/// <summary>An entry on an order's timeline, such as <c>Assigned to Scott Riggsbee</c>.</summary>
+/// <summary>An entry on an order's timeline, such as <c>Assigned to Northstar Appraisal Group</c>.</summary>
 /// <param name="OccurredAt">When it happened.</param>
 /// <param name="Entry">What happened.</param>
 [GenerateSerializer, Immutable]
