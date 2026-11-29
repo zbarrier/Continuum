@@ -12,6 +12,8 @@ using GetRDone.Orders.Abstractions.ReadModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 
+using Raven.Client.Documents;
+
 namespace GetRDone.Orders.Grains.ReadModels;
 
 /// <summary>
@@ -28,6 +30,7 @@ namespace GetRDone.Orders.Grains.ReadModels;
 [Authorize]
 public sealed class ClientOrderDetailsGrain(
     [PersistentState("clientOrderDetails", OrderProjections.StorageName)] IPersistentState<ClientOrderDetailsState> storage,
+    IDocumentStore store,
     ILogger<ClientOrderDetailsGrain> logger)
     : ProjectionGrain<ClientOrderDetailsGrain, ClientOrderDetailsState>(storage, logger), IClientOrderDetailsGrain
 {
@@ -41,7 +44,8 @@ public sealed class ClientOrderDetailsGrain(
                     "You can only see orders you started."))
             .BindTry(async () =>
             {
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
+                var names = await UserDirectoryNames.LoadAsync(store,
+                    [State.AssignedTo, .. OrderTimeline.UserIds(State.Timeline)], []);
 
                 return Result.Success(new ClientOrderDetails(
                     this.GetPrimaryKeyString(),

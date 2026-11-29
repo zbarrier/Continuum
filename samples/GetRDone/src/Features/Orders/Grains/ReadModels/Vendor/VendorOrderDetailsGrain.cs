@@ -12,6 +12,8 @@ using GetRDone.Orders.Abstractions.ReadModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 
+using Raven.Client.Documents;
+
 namespace GetRDone.Orders.Grains.ReadModels;
 
 /// <summary>
@@ -28,6 +30,7 @@ namespace GetRDone.Orders.Grains.ReadModels;
 [Authorize]
 public sealed class VendorOrderDetailsGrain(
     [PersistentState("vendorOrderDetails", OrderProjections.StorageName)] IPersistentState<VendorOrderDetailsState> storage,
+    IDocumentStore store,
     ILogger<VendorOrderDetailsGrain> logger)
     : ProjectionGrain<VendorOrderDetailsGrain, VendorOrderDetailsState>(storage, logger), IVendorOrderDetailsGrain
 {
@@ -38,17 +41,24 @@ public sealed class VendorOrderDetailsGrain(
             .Ensure(() => State.Vendor is not null, () => RequestErrors.NewNotFound("The order was not found."))
             .BindTry(async () =>
             {
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
+                var vendorId = await this.GetCurrentVendorIdAsync(GrainFactory, tenantId);
+                if (vendorId.IsFailure)
+                {
+                    return Result.Failure<VendorOrderDetails>(vendorId.Error);
+                }
+                if (vendorId.Value != State.Vendor!.VendorId)
+                {
+                    return Result.Failure<VendorOrderDetails>(RequestErrors.New(HttpStatusCode.Forbidden,
+                        Grpc.Core.StatusCode.PermissionDenied, "You can only see orders assigned to your vendor."));
+                }
 
-                return (await this.GetCurrentVendorIdAsync(GrainFactory, tenantId))
-                    .Ensure(vendorId => vendorId == State.Vendor!.VendorId,
-                        _ => RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                            "You can only see orders assigned to your vendor."))
-                    .Map(_ => new VendorOrderDetails(
+                var names = await UserDirectoryNames.LoadAsync(store, OrderTimeline.UserIds(State.Timeline), [State.ClientId]);
+
+                return Result.Success(new VendorOrderDetails(
                         this.GetPrimaryKeyString(),
                         State.OrderNumber,
                         State.Status,
-                        State.ClientId is null ? null : names.ClientName(State.ClientId),
+                        names.ClientName(State.ClientId),
                         State.FormTypeName!,
                         State.PropertyAddress!,
                         State.AccessContactName,

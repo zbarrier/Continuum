@@ -52,6 +52,12 @@ public enum OrderTimelineAudience
 /// <summary>Turns the timeline the projections store into what the staff, client and vendor order pages show.</summary>
 internal static class OrderTimeline
 {
+    /// <summary>The users the timeline names, for <see cref="UserDirectoryNames.LoadAsync"/>.</summary>
+    public static IEnumerable<string?> UserIds(IEnumerable<OrderTimelineItem> items) => items.Select(item => item.UserId);
+
+    /// <summary>The vendors the staff's timeline names, for <see cref="UserDirectoryNames.LoadAsync"/>.</summary>
+    public static IEnumerable<string?> VendorIds(IEnumerable<OrderTimelineItem> items) => items.Select(item => item.VendorId);
+
     /// <summary>The order's timeline, newest first; entries at the same time keep the order they happened in, reversed.</summary>
     public static OrderTimelineEntry[] Describe(
         IReadOnlyList<OrderTimelineItem> items, UserDirectoryNames names, OrderTimelineAudience audience)

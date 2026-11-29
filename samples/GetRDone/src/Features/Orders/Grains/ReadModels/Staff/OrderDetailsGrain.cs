@@ -13,6 +13,8 @@ using ManagedCode.Orleans.Identity.Core.Extensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 
+using Raven.Client.Documents;
+
 namespace GetRDone.Orders.Grains.ReadModels;
 
 /// <summary>
@@ -29,6 +31,7 @@ namespace GetRDone.Orders.Grains.ReadModels;
 [Authorize]
 public sealed class OrderDetailsGrain(
     [PersistentState("orderDetails", OrderProjections.StorageName)] IPersistentState<OrderDetailsState> storage,
+    IDocumentStore store,
     ILogger<OrderDetailsGrain> logger)
     : ProjectionGrain<OrderDetailsGrain, OrderDetailsState>(storage, logger), IOrderDetailsGrain
 {
@@ -39,7 +42,9 @@ public sealed class OrderDetailsGrain(
             .BindTry(async () =>
             {
                 TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-                var names = await UserDirectoryNames.LoadAsync(GrainFactory, tenantId);
+                var names = await UserDirectoryNames.LoadAsync(store,
+                    [State.EnteredBy, State.AssignedTo, .. State.Documents.Select(document => document.AddedBy), .. OrderTimeline.UserIds(State.Timeline)],
+                    [State.ClientId, State.Vendor?.VendorId, .. OrderTimeline.VendorIds(State.Timeline)]);
 
                 return Result.Success(new OrderDetails(
                     this.GetPrimaryKeyString(),
