@@ -124,7 +124,7 @@ public sealed class AssignVendorTests
     }
 
     [Theory]
-    [InlineData(nameof(RequestedByUsers.Coordinator1))]
+    [InlineData(nameof(RequestedByUsers.Specialist1))]
     [InlineData(nameof(RequestedByUsers.ClientUser1))]
     [InlineData(nameof(RequestedByUsers.VendorUser1))]
     public async Task Assign_RejectsAUserWhoIsNotTheAssigneeOrAnOrderAssigner(string userName)
@@ -270,7 +270,7 @@ public sealed class AssignVendorTests
     {
         nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
         nameof(RequestedByUsers.Director1) => RequestedByUsers.Director1,
-        nameof(RequestedByUsers.Coordinator1) => RequestedByUsers.Coordinator1,
+        nameof(RequestedByUsers.Specialist1) => RequestedByUsers.Specialist1,
         nameof(RequestedByUsers.TenantAdmin1) => RequestedByUsers.TenantAdmin1,
         nameof(RequestedByUsers.VendorUser1) => RequestedByUsers.VendorUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)

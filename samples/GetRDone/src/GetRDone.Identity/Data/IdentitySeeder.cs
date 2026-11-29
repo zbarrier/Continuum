@@ -17,14 +17,6 @@ public static class IdentitySeeder
     /// <remarks>The Orders read models seed the same user (GetRDone.Orders.Grains.ReadModels.SampleSeedData); keep them in sync.</remarks>
     public const string ScottRiggsbeeUserId = "3005c2d8-6e1f-4a7b-9c3d-5e8f1a2b4c6d";
 
-    /// <summary>Morgan Coordinator, an AMC coordinator, who can work on orders but not assign them.</summary>
-    /// <remarks>The Orders read models seed the same user (GetRDone.Orders.Grains.ReadModels.SampleSeedData); keep them in sync.</remarks>
-    public const string MorganCoordinatorUserId = "5b2e7c41-8d3f-4a6b-9c1e-2f4a6b8d0c13";
-
-    /// <summary>Riley Reviewer, an AMC reviewer.</summary>
-    /// <remarks>The Orders read models seed the same user (GetRDone.Orders.Grains.ReadModels.SampleSeedData); keep them in sync.</remarks>
-    public const string RileyReviewerUserId = "6c3f8d52-9e4a-4b7c-8d2f-3a5b7c9e1d24";
-
     /// <summary>Avery Admin, the tenant admin, who can do anything the Client Services Director can.</summary>
     /// <remarks>The Orders read models seed the same user (GetRDone.Orders.Grains.ReadModels.SampleSeedData); keep them in sync.</remarks>
     public const string AveryAdminUserId = "7d4a9e63-0f5b-4c8d-9e3a-4b6c8d0f2e35";
@@ -88,8 +80,6 @@ public static class IdentitySeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         await EnsureUserAsync(userManager, "ana.ruiz@carterbank.example", "Ana Ruiz", GetRDoneRoles.Client, DemoTenant, AnaRuizUserId);
         await EnsureUserAsync(userManager, "scott.riggsbee@elliott.example", "Scott Riggsbee", GetRDoneRoles.ClientServicesDirector, DemoTenant, ScottRiggsbeeUserId);
-        await EnsureUserAsync(userManager, "coordinator@getrdone.local", "Morgan Coordinator", GetRDoneRoles.Coordinator, DemoTenant, MorganCoordinatorUserId);
-        await EnsureUserAsync(userManager, "reviewer@getrdone.local", "Riley Reviewer", GetRDoneRoles.Reviewer, DemoTenant, RileyReviewerUserId);
         await EnsureUserAsync(userManager, "admin@getrdone.local", "Avery Admin", GetRDoneRoles.TenantAdmin, DemoTenant, AveryAdminUserId);
         // Mike works for a vendor on Elliott & Company's own list, so he belongs to the tenant.
         await EnsureUserAsync(userManager, "mike@millervaluation.example", "Mike Miller", GetRDoneRoles.Vendor, DemoTenant, MikeMillerUserId);

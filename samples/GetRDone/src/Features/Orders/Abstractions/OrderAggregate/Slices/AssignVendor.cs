@@ -9,7 +9,7 @@ public partial interface IOrderGrain : IEventDrivenStateMachineGrain
 {
     /// <summary>
     ///     Assigns the order, once the client approved its description of work, to one of the tenant's assignable vendors,
-    ///     with the vendor's fee and due date, and sets the order's service fee and due date for the client. The staff member the order is assigned to, the Client Services Director or the
+    ///     with the vendor's fee and due date, and sets the order's service fee and due date for the client. The staff member the order is assigned to, the Client Services Director or Manager or the
     ///     tenant admin may assign it; the Vendor Assignment Notifier then tells the vendor's users.
     /// </summary>
     Task<Result<AssignVendorResponse>> AssignVendorAsync(AssignVendorCommand command);

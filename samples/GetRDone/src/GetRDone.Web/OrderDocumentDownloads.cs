@@ -6,6 +6,7 @@ using Continuum.Orleans.Tenancy;
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.ReadModels;
+using GetRDone.SharedKernel;
 using GetRDone.Web.Components.Client.OrderEntryTabs;
 
 using ManagedCode.Orleans.Identity.Core.Constants;
@@ -27,9 +28,6 @@ namespace GetRDone.Web;
 /// </remarks>
 internal static class OrderDocumentDownloads
 {
-    private const string ClientRole = "client";
-    private const string VendorRole = "vendor";
-
     private enum Reader
     {
         Staff,
@@ -60,8 +58,8 @@ internal static class OrderDocumentDownloads
         var user = httpContext.User;
         var tenantId = user.FindFirst("tenant_id")?.Value;
         Reader? reader = StaffRoles.Staff.Any(user.IsInRole) ? Reader.Staff
-            : user.IsInRole(ClientRole) ? Reader.Client
-            : user.IsInRole(VendorRole) ? Reader.Vendor
+            : user.IsInRole(UserRoles.Client) ? Reader.Client
+            : user.IsInRole(UserRoles.Vendor) ? Reader.Vendor
             : null;
         if (string.IsNullOrEmpty(tenantId) || reader is null)
         {

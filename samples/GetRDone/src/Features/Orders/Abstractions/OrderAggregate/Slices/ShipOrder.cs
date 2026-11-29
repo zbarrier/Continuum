@@ -9,7 +9,7 @@ public partial interface IOrderGrain : IEventDrivenStateMachineGrain
 {
     /// <summary>
     ///     Ships the vendor's report to the client once it is delivered, which completes the order. The staff member the order
-    ///     is assigned to, the Client Services Director or the tenant admin may ship it, once; the Order Shipped Notifier then
+    ///     is assigned to, the Client Services Director or Manager or the tenant admin may ship it, once; the Order Shipped Notifier then
     ///     tells the client user who entered the order.
     /// </summary>
     Task<Result<ShipOrderResponse>> ShipOrderAsync(ShipOrderCommand command);

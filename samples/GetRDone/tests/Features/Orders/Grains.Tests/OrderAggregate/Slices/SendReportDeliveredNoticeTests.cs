@@ -121,7 +121,7 @@ public sealed class SendReportDeliveredNoticeTests
         await GivenDelivered();
 
         await When(() => Order.SendReportDeliveredNoticeAsync(
-            NoticeCommand1() with { RecipientUserId = TestData.Coordinator1.UserId, RecipientEmail = TestData.Coordinator1.Email }));
+            NoticeCommand1() with { RecipientUserId = TestData.Specialist1.UserId, RecipientEmail = TestData.Specialist1.Email }));
 
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.InvalidArgument, error.Code));
     }

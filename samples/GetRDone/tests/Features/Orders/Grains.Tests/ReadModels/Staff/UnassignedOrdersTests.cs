@@ -108,7 +108,7 @@ public sealed class UnassignedOrdersTests(OrdersCluster fixture) : IClassFixture
             .. Numbered(Command2, order2, 610_711),
             .. Numbered(Command3, order3, 610_712)
         ]);
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
 
         var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 

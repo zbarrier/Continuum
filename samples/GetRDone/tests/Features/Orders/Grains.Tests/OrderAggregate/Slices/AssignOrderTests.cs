@@ -86,18 +86,35 @@ public sealed class AssignOrderTests
     }
 
     [Fact]
-    public async Task Assign_LetsTheTenantAdminAssignTheOrderToACoordinator()
+    public async Task Assign_LetsTheTenantAdminAssignTheOrderToASpecialist()
     {
         GivenSignedIn(RequestedByUsers.TenantAdmin1);
         await GivenSubmitted();
 
-        await When(() => Order.AssignOrderAsync(new AssignOrderCommand(RequestedByUsers.Coordinator1.GetTenantUserId())));
+        await When(() => Order.AssignOrderAsync(new AssignOrderCommand(RequestedByUsers.Specialist1.GetTenantUserId())));
 
         Then<AssignOrderResponse>(response =>
         {
             var recorded = Assert.IsType<OrderAssigned>(SingleEvent(response.Changes));
             Assert.Equivalent(
-                OrderAssigned(GrainId, RequestedByUsers.Coordinator1, RequestedByUsers.TenantAdmin1, recorded.OccurredAt),
+                OrderAssigned(GrainId, RequestedByUsers.Specialist1, RequestedByUsers.TenantAdmin1, recorded.OccurredAt),
+                recorded, strict: true);
+        });
+    }
+
+    [Fact]
+    public async Task Assign_LetsTheManagerAssignTheOrderToThemselves()
+    {
+        GivenSignedIn(RequestedByUsers.Manager1);
+        await GivenSubmitted();
+
+        await When(() => Order.AssignOrderAsync(new AssignOrderCommand(RequestedByUsers.Manager1.GetTenantUserId())));
+
+        Then<AssignOrderResponse>(response =>
+        {
+            var recorded = Assert.IsType<OrderAssigned>(SingleEvent(response.Changes));
+            Assert.Equivalent(
+                OrderAssigned(GrainId, RequestedByUsers.Manager1, RequestedByUsers.Manager1, recorded.OccurredAt),
                 recorded, strict: true);
         });
     }
@@ -114,7 +131,7 @@ public sealed class AssignOrderTests
     }
 
     [Theory]
-    [InlineData(nameof(RequestedByUsers.Coordinator1))]
+    [InlineData(nameof(RequestedByUsers.Specialist1))]
     [InlineData(nameof(RequestedByUsers.ClientUser1))]
     public async Task Assign_RejectsAUserWhoCannotAssignOrders(string userName)
     {
@@ -214,7 +231,7 @@ public sealed class AssignOrderTests
 
     private static ClaimsPrincipal User(string name) => name switch
     {
-        nameof(RequestedByUsers.Coordinator1) => RequestedByUsers.Coordinator1,
+        nameof(RequestedByUsers.Specialist1) => RequestedByUsers.Specialist1,
         nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };

@@ -149,7 +149,7 @@ public enum OrderActions
 {
     None = 0,
 
-    /// <summary>Assign the submitted order to themselves; for the Client Services Director or the tenant admin.</summary>
+    /// <summary>Assign the submitted order to themselves; for the Client Services Director or Manager or the tenant admin.</summary>
     AssignToMe = 1,
 
     /// <summary>Confirm they are working on the order; for the staff member it is assigned to.</summary>
@@ -157,25 +157,25 @@ public enum OrderActions
 
     /// <summary>
     ///     Ask the client for a document once the order is acknowledged; for the staff member it is assigned to, the Client
-    ///     Services Director or the tenant admin.
+    ///     Services Director or Manager or the tenant admin.
     /// </summary>
     RequestDocument = 4,
 
     /// <summary>
     ///     Submit the description of work for the client's approval once the order is acknowledged, or revise it until the
-    ///     client approves it; for the staff member it is assigned to, the Client Services Director or the tenant admin.
+    ///     client approves it; for the staff member it is assigned to, the Client Services Director or Manager or the tenant admin.
     /// </summary>
     SubmitDescriptionOfWork = 8,
 
     /// <summary>
     ///     Assign the order to one of the tenant's vendors once the client approves the description of work; for the staff
-    ///     member it is assigned to, the Client Services Director or the tenant admin.
+    ///     member it is assigned to, the Client Services Director or Manager or the tenant admin.
     /// </summary>
     AssignVendor = 16,
 
     /// <summary>
     ///     Ship the vendor's delivered report to the client, which completes the order; for the staff member it is assigned
-    ///     to, the Client Services Director or the tenant admin.
+    ///     to, the Client Services Director or Manager or the tenant admin.
     /// </summary>
     ShipOrder = 32
 }

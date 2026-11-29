@@ -3,7 +3,7 @@
    every save at once (no waiting for a projection). *@
 @page "/orders/new"
 @page "/orders/drafts/{OrderGuid:guid}"
-@attribute [Authorize(Roles = "client")]
+@attribute [Authorize(Roles = UserRoles.Client)]
 @using Continuum.CSharpFunctionalExtensions
 @using Continuum.Orleans.Tenancy
 @using GetRDone.Orders.Abstractions

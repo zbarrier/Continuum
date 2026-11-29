@@ -70,8 +70,11 @@ public static class TestData
     public static UserDirectoryEntry Director1 { get; } = DirectoryEntry(
         RequestedByUsers.Director1, "Client Services Director", TenantName, UserRoles.ClientServicesDirector);
 
-    public static UserDirectoryEntry Coordinator1 { get; } = DirectoryEntry(
-        RequestedByUsers.Coordinator1, "Coordinator", TenantName, UserRoles.ClientServiceSpecialist);
+    public static UserDirectoryEntry Manager1 { get; } = DirectoryEntry(
+        RequestedByUsers.Manager1, "Client Services Manager", TenantName, UserRoles.ClientServicesManager);
+
+    public static UserDirectoryEntry Specialist1 { get; } = DirectoryEntry(
+        RequestedByUsers.Specialist1, "Client Service Specialist", TenantName, UserRoles.ClientServiceSpecialist);
 
     public static UserDirectoryEntry TenantAdmin1 { get; } = DirectoryEntry(
         RequestedByUsers.TenantAdmin1, "Tenant Admin", TenantName, UserRoles.TenantAdmin);
@@ -101,7 +104,7 @@ public static class TestData
 
     public static UserDirectoryEntry[] Users { get; } =
     [
-        ClientUser1, ClientUser2, Director1, Coordinator1, TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2,
+        ClientUser1, ClientUser2, Director1, Manager1, Specialist1, TenantAdmin1, OrderNumberAssigner, VendorUser1, VendorUser2,
         OtherVendorUser1
     ];
 

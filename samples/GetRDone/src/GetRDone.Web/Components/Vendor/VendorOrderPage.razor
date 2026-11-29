@@ -5,7 +5,7 @@
    The description of work is sanitized again before it is shown. VendorOrderDetails is a projection, so after an action
    the page waits for it to show the change. *@
 @page "/vendor/orders/{OrderGuid:guid}"
-@attribute [Authorize(Roles = "vendor")]
+@attribute [Authorize(Roles = UserRoles.Vendor)]
 @using Continuum.CSharpFunctionalExtensions
 @using Continuum.Orleans.Tenancy
 @using GetRDone.Orders.Abstractions

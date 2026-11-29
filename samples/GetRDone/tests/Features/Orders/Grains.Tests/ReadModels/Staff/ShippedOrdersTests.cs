@@ -89,7 +89,7 @@ public sealed class ShippedOrdersTests(OrdersCluster fixture) : IClassFixture<Or
             .. Shipped(Command1, shippedFirst, TestData.At.AddMinutes(11), orderNumber: 610_832),
             .. Shipped(Command2, shippedLast, TestData.At.AddMinutes(12))
         ]);
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
 
         var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 

@@ -174,13 +174,13 @@ public sealed class InProgressOrdersTests(OrdersCluster fixture) : IClassFixture
         await Given(
         [
             .. Submitted(Command2, order2),
-            AssignOrderTestData.OrderAssigned(order2, RequestedByUsers.Coordinator1, RequestedByUsers.Director1, TestData.At.AddMinutes(2)),
+            AssignOrderTestData.OrderAssigned(order2, RequestedByUsers.Specialist1, RequestedByUsers.Director1, TestData.At.AddMinutes(2)),
             .. Submitted(Command1, order1),
             AssignOrderNumberTestData.Assigned(Command1, order1, 610_810, TestData.At.AddMinutes(2)),
             AssignOrderTestData.OrderAssigned1(order1, TestData.At.AddMinutes(3)),
             AcknowledgeOrderTestData.Acknowledged1(order1, TestData.At.AddMinutes(4))
         ]);
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
 
         var page = (await Grain.GetOrdersAsync(0, int.MaxValue)).Value;
 
@@ -189,7 +189,7 @@ public sealed class InProgressOrdersTests(OrdersCluster fixture) : IClassFixture
             new InProgressOrder(order1, 610_810, "Lakeview Credit Union", "48 Birch Hollow Rd, Asheville, NC 28803",
                 Director1Id, "Tommy Jones", StaffOrderStatus.Acknowledged, DueDate: null),
             new InProgressOrder(order2, null, "Harbor National Bank", "715 Commerce Blvd, Greenville, SC 29601",
-                RequestedByUsers.Coordinator1.GetTenantUserId(), "Maria Lopez", StaffOrderStatus.Assigned, DueDate: null)
+                RequestedByUsers.Specialist1.GetTenantUserId(), "Maria Lopez", StaffOrderStatus.Assigned, DueDate: null)
         ], page.Orders.Where(order => order.OrderId == order1 || order.OrderId == order2));
     }
 

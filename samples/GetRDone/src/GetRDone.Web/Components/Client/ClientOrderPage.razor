@@ -5,7 +5,7 @@
    sanitized again before it is shown. ClientOrderDetails is a projection, so after an action the page waits for it to show
    the change. *@
 @page "/orders/{OrderGuid:guid}"
-@attribute [Authorize(Roles = "client")]
+@attribute [Authorize(Roles = UserRoles.Client)]
 @using Continuum.CSharpFunctionalExtensions
 @using Continuum.Orleans.Tenancy
 @using GetRDone.Orders.Abstractions

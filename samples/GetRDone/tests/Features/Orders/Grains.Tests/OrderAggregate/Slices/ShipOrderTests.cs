@@ -94,7 +94,7 @@ public sealed class ShipOrderTests
     }
 
     [Theory]
-    [InlineData(nameof(RequestedByUsers.Coordinator1))]
+    [InlineData(nameof(RequestedByUsers.Specialist1))]
     [InlineData(nameof(RequestedByUsers.VendorUser1))]
     [InlineData(nameof(RequestedByUsers.ClientUser1))]
     public async Task Ship_RejectsAUserWhoIsNotTheAssigneeOrAnAssigner(string userName)
@@ -190,7 +190,7 @@ public sealed class ShipOrderTests
     private static ClaimsPrincipal User(string name) => name switch
     {
         nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
-        nameof(RequestedByUsers.Coordinator1) => RequestedByUsers.Coordinator1,
+        nameof(RequestedByUsers.Specialist1) => RequestedByUsers.Specialist1,
         nameof(RequestedByUsers.VendorUser1) => RequestedByUsers.VendorUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };

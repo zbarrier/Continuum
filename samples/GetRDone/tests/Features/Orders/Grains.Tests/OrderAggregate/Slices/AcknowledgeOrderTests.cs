@@ -88,7 +88,7 @@ public sealed class AcknowledgeOrderTests
 
     [Theory]
     [InlineData(nameof(RequestedByUsers.TenantAdmin1))]
-    [InlineData(nameof(RequestedByUsers.Coordinator1))]
+    [InlineData(nameof(RequestedByUsers.Specialist1))]
     [InlineData(nameof(RequestedByUsers.ClientUser1))]
     public async Task Acknowledge_RejectsAUserTheOrderIsNotAssignedTo(string userName)
     {
@@ -157,7 +157,7 @@ public sealed class AcknowledgeOrderTests
     private static ClaimsPrincipal User(string name) => name switch
     {
         nameof(RequestedByUsers.TenantAdmin1) => RequestedByUsers.TenantAdmin1,
-        nameof(RequestedByUsers.Coordinator1) => RequestedByUsers.Coordinator1,
+        nameof(RequestedByUsers.Specialist1) => RequestedByUsers.Specialist1,
         nameof(RequestedByUsers.ClientUser1) => RequestedByUsers.ClientUser1,
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null)
     };

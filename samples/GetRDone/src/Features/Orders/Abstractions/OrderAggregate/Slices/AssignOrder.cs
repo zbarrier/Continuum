@@ -9,7 +9,7 @@ public partial interface IOrderGrain : IEventDrivenStateMachineGrain
 {
     /// <summary>
     ///     Assigns the submitted order to an AMC staff member in the tenant's user directory (the order page's Assign to me
-    ///     assigns it to the signed-in user). Only the Client Services Director or the tenant admin may assign orders, and an
+    ///     assigns it to the signed-in user). Only the Client Services Director or Manager or the tenant admin may assign orders, and an
     ///     order is assigned only once.
     /// </summary>
     Task<Result<AssignOrderResponse>> AssignOrderAsync(AssignOrderCommand command);

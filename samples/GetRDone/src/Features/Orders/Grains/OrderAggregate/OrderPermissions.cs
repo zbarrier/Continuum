@@ -33,7 +33,7 @@ public interface IOrderPermissions
     /// <summary>Only the New Order Notifier automation sends the new order notice and asks whether it was sent.</summary>
     Result CanSendNewOrderNotice(UserId userId);
 
-    /// <summary>Only the Client Services Director or the tenant admin assigns orders.</summary>
+    /// <summary>Only the Client Services Director or Manager or the tenant admin assigns orders.</summary>
     Result CanAssignOrder(ClaimsPrincipal user);
 
     /// <summary>Orders are assigned only to the AMC's staff: the tenant's users, other than its automation accounts.</summary>
@@ -43,7 +43,7 @@ public interface IOrderPermissions
     Result CanAcknowledgeOrder(UserId userId, OrderState order);
 
     /// <summary>
-    ///     The staff member the order is assigned to, the Client Services Director or the tenant admin requests documents
+    ///     The staff member the order is assigned to, the Client Services Director or Manager or the tenant admin requests documents
     ///     from the client.
     /// </summary>
     Result CanRequestClientDocument(ClaimsPrincipal user, UserId userId, OrderState order);
@@ -55,7 +55,7 @@ public interface IOrderPermissions
     Result CanProvideRequestedDocument(UserId userId, OrderDocumentRequest request);
 
     /// <summary>
-    ///     The staff member the order is assigned to, the Client Services Director or the tenant admin submits the description
+    ///     The staff member the order is assigned to, the Client Services Director or Manager or the tenant admin submits the description
     ///     of work.
     /// </summary>
     Result CanSubmitDescriptionOfWork(ClaimsPrincipal user, UserId userId, OrderState order);
@@ -76,7 +76,7 @@ public interface IOrderPermissions
     Result CanSendDescriptionOfWorkApprovedNotice(UserId userId);
 
     /// <summary>
-    ///     The staff member the order is assigned to, the Client Services Director or the tenant admin assigns the order to a
+    ///     The staff member the order is assigned to, the Client Services Director or Manager or the tenant admin assigns the order to a
     ///     vendor.
     /// </summary>
     Result CanAssignVendor(ClaimsPrincipal user, UserId userId, OrderState order);
@@ -99,7 +99,7 @@ public interface IOrderPermissions
     Result CanSendReportDeliveredNotice(UserId userId);
 
     /// <summary>
-    ///     The staff member the order is assigned to, the Client Services Director or the tenant admin ships the order.
+    ///     The staff member the order is assigned to, the Client Services Director or Manager or the tenant admin ships the order.
     /// </summary>
     Result CanShipOrder(ClaimsPrincipal user, UserId userId, OrderState order);
 
@@ -149,7 +149,7 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
         => user.IsInAnyRole(StaffRoles.OrderAssigners)
             ? Result.Success()
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the Client Services Director or the tenant admin can assign orders."));
+                "Only the Client Services Director or Manager or the tenant admin can assign orders."));
 
     public Task<Result> CanBeAssignedOrderAsync(UserId assigneeId)
         => CheckUserAsync((string)assigneeId,
@@ -166,7 +166,7 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
         => order.AssignedTo == (string)userId || user.IsInAnyRole(StaffRoles.OrderAssigners)
             ? Result.Success()
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the staff member the order is assigned to, the Client Services Director or the tenant admin can request a document."));
+                "Only the staff member the order is assigned to, the Client Services Director or Manager or the tenant admin can request a document."));
 
     public Result CanSendDocumentRequestNotice(UserId userId)
         => userId.TenantId is { } tenantId && (string)userId == AutomationUser.DocumentRequestNotifier.GetTenantUserId(tenantId)
@@ -184,7 +184,7 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
         => order.AssignedTo == (string)userId || user.IsInAnyRole(StaffRoles.OrderAssigners)
             ? Result.Success()
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the staff member the order is assigned to, the Client Services Director or the tenant admin can submit the description of work."));
+                "Only the staff member the order is assigned to, the Client Services Director or Manager or the tenant admin can submit the description of work."));
 
     public Result CanApproveDescriptionOfWork(UserId userId, OrderDescriptionOfWork descriptionOfWork)
         => descriptionOfWork.ApproverUserId == (string)userId
@@ -208,7 +208,7 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
         => order.AssignedTo == (string)userId || user.IsInAnyRole(StaffRoles.OrderAssigners)
             ? Result.Success()
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the staff member the order is assigned to, the Client Services Director or the tenant admin can assign the order to a vendor."));
+                "Only the staff member the order is assigned to, the Client Services Director or Manager or the tenant admin can assign the order to a vendor."));
 
     public async Task<Result> CanBeAssignedVendorAsync(VendorId vendorId)
     {
@@ -259,7 +259,7 @@ public sealed class OrderPermissions(IGrainFactory grainFactory) : IOrderPermiss
         => order.AssignedTo == (string)userId || user.IsInAnyRole(StaffRoles.OrderAssigners)
             ? Result.Success()
             : Result.Failure(RequestErrors.New(HttpStatusCode.Forbidden, Grpc.Core.StatusCode.PermissionDenied,
-                "Only the staff member the order is assigned to, the Client Services Director or the tenant admin can ship the order."));
+                "Only the staff member the order is assigned to, the Client Services Director or Manager or the tenant admin can ship the order."));
 
     public Result CanSendOrderShippedNotice(UserId userId)
         => IsAutomation(AutomationUser.OrderShippedNotifier, userId)

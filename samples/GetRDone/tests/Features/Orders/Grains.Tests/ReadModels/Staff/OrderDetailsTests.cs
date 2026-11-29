@@ -36,7 +36,7 @@ public sealed class OrderDetailsTests
     [Fact]
     public async Task OrderDetails_ShowTheOrderWithItsTimelineMostRecentFirst()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await Given(
             DraftStarted1(_orderId, TestData.At),
             SaveBorrowerAndAccessContactTestData.Saved1(_orderId, TestData.At),
@@ -138,9 +138,9 @@ public sealed class OrderDetailsTests
     }
 
     [Fact]
-    public async Task OrderDetails_DoNotLetACoordinatorAssignAnOrder()
+    public async Task OrderDetails_DoNotLetASpecialistAssignAnOrder()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await GivenSubmitted();
 
         await When(() => Grain.GetOrderDetailsAsync());
@@ -207,7 +207,7 @@ public sealed class OrderDetailsTests
     [Fact]
     public async Task OrderDetails_ShowTheDocumentsAttachedAndProvidedWithWhoAddedThem()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await Given(
             DraftStarted1(_orderId, TestData.At),
             AttachSupportingDocumentTestData.Attached1(_orderId, TestData.At),
@@ -258,9 +258,9 @@ public sealed class OrderDetailsTests
     }
 
     [Fact]
-    public async Task OrderDetails_DoNotLetACoordinatorWorkOnAnOrderAssignedToSomeoneElse()
+    public async Task OrderDetails_DoNotLetASpecialistWorkOnAnOrderAssignedToSomeoneElse()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await GivenAcknowledged(DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)));
 
         await When(() => Grain.GetOrderDetailsAsync());
@@ -313,9 +313,9 @@ public sealed class OrderDetailsTests
     }
 
     [Fact]
-    public async Task OrderDetails_DoNotLetACoordinatorAssignAVendorToAnOrderAssignedToSomeoneElse()
+    public async Task OrderDetails_DoNotLetASpecialistAssignAVendorToAnOrderAssignedToSomeoneElse()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await GivenAcknowledged(
             DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
             DescriptionOfWorkTestData.Approved(_orderId, occurredAt: TestData.At.AddMinutes(5)));
@@ -386,9 +386,9 @@ public sealed class OrderDetailsTests
     }
 
     [Fact]
-    public async Task OrderDetails_DoNotLetACoordinatorShipAnOrderAssignedToSomeoneElse()
+    public async Task OrderDetails_DoNotLetASpecialistShipAnOrderAssignedToSomeoneElse()
     {
-        GivenSignedIn(RequestedByUsers.Coordinator1);
+        GivenSignedIn(RequestedByUsers.Specialist1);
         await GivenAcknowledged(
             DescriptionOfWorkTestData.Submitted1(_orderId, occurredAt: TestData.At.AddMinutes(4)),
             DescriptionOfWorkTestData.Approved(_orderId, occurredAt: TestData.At.AddMinutes(5)),

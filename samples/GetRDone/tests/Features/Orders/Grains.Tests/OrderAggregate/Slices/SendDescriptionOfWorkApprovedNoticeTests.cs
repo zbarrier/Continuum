@@ -123,7 +123,7 @@ public sealed class SendDescriptionOfWorkApprovedNoticeTests
         await GivenApproved();
 
         await When(() => Order.SendDescriptionOfWorkApprovedNoticeAsync(
-            ApprovedNoticeCommand() with { RecipientUserId = TestData.Coordinator1.UserId, RecipientEmail = TestData.Coordinator1.Email }));
+            ApprovedNoticeCommand() with { RecipientUserId = TestData.Specialist1.UserId, RecipientEmail = TestData.Specialist1.Email }));
 
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.InvalidArgument, error.Code));
     }
