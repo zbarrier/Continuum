@@ -6,7 +6,12 @@
     <Nullable>enable</Nullable>
     <Description>Azure Table Storage checkpoint store for Continuum streaming subscriptions.</Description>
     <IsAotCompatible>true</IsAotCompatible>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Azure.Data.Tables" Version="12.13.0" />

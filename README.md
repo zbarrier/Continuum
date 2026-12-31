@@ -16,7 +16,7 @@ dotnet add package Continuum.Domain.Orleans --prerelease
 |---|---|
 | [Continuum.Domain](src/Domain/README.md) | Host-independent abstractions for event-driven state, sessions, state machines and save-changes responses. |
 | [Continuum.Domain.Orleans](src/Domain.Orleans/README.md) | Event-driven grains, transactional sessions and state machines for Orleans. |
-| [Continuum.Domain.Orleans.TestHarness](src/Domain.Orleans.TestHarness) | Given/When/Then test harnesses for event-driven and state machine grains. |
+| [Continuum.Domain.Orleans.TestHarness](src/Domain.Orleans.TestHarness/README.md) | Given/When/Then test harnesses for event-driven and state machine grains. |
 
 ### Event sourcing
 
@@ -35,10 +35,10 @@ dotnet add package Continuum.Domain.Orleans --prerelease
 | [Continuum.Streaming.Orleans](src/Streaming.Orleans/README.md) | Stream subscriber and projection grains with duplicate protection. |
 | [Continuum.Streaming.Orleans.KurrentDB.StreamProvider](src/Streaming.Orleans.KurrentDB.StreamProvider/README.md) | KurrentDB stream provider for Orleans, with catch-up and persistent subscriptions. |
 | [Continuum.Streaming.Orleans.KurrentDB.SelfHostedSubscriptions](src/Streaming.Orleans.KurrentDB.SelfHostedSubscriptions/README.md) | KurrentDB catch-up subscriptions for worker services. |
-| [Continuum.Streaming.Orleans.KurrentDB.Abstractions](src/Streaming.Orleans.KurrentDB.Abstractions) | Connections, the checkpoint store and other KurrentDB support shared by the two packages above. |
+| [Continuum.Streaming.Orleans.KurrentDB.Abstractions](src/Streaming.Orleans.KurrentDB.Abstractions/README.md) | Connections, the checkpoint store and other KurrentDB support shared by the two packages above. |
 | [Continuum.Streaming.Orleans.Azure.CosmosDB.SelfHostedSubscriptions](src/Streaming.Orleans.Azure.CosmosDB.SelfHostedSubscriptions/README.md) | Azure Cosmos DB change feed subscriptions for worker services. |
-| [Continuum.Streaming.Orleans.Azure.Storage](src/Streaming.Orleans.Azure.Storage) | Azure Table Storage checkpoint store. |
-| [Continuum.Streaming.Orleans.TestHarness](src/Streaming.Orleans.TestHarness) | Given/When/Then test harness for projection grains. |
+| [Continuum.Streaming.Orleans.Azure.Storage](src/Streaming.Orleans.Azure.Storage/README.md) | Azure Table Storage checkpoint store. |
+| [Continuum.Streaming.Orleans.TestHarness](src/Streaming.Orleans.TestHarness/README.md) | Given/When/Then test harness for projection grains. |
 
 ### Grain state storage
 
@@ -61,9 +61,9 @@ dotnet add package Continuum.Domain.Orleans --prerelease
 
 | Package | Description |
 |---|---|
-| [Continuum.Core](src/Core) | Type mapping, event metadata, stream name abstractions and GUID providers. |
-| [Continuum.Core.Orleans](src/Core.Orleans) | Orleans building blocks shared by the other packages: event sourcing attributes, the grain storage serializer and tenant keys. |
-| [Continuum.Orleans.KurrentDB](src/Orleans.KurrentDB) | Credential options and the storage exception shared by the KurrentDB providers. |
+| [Continuum.Core](src/Core/README.md) | Type mapping, event metadata, stream name abstractions and GUID providers. |
+| [Continuum.Core.Orleans](src/Core.Orleans/README.md) | Orleans building blocks shared by the other packages: event sourcing attributes, the grain storage serializer and tenant keys. |
+| [Continuum.Orleans.KurrentDB](src/Orleans.KurrentDB/README.md) | Credential options and the storage exception shared by the KurrentDB providers. |
 | [Continuum.NewId](src/NewId/README.md) | Sequential, time-ordered, globally unique identifiers that interoperate with `Guid`. |
 | [Continuum.NewId.Orleans](src/NewId.Orleans/README.md) | Microsoft Orleans serialization surrogate for `NewId`. |
 | [Continuum.ArrayPools](src/ArrayPools/README.md) | Utilities for `ArrayPool`, including pre-warming its buckets. |

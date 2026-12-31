@@ -8,7 +8,12 @@
 	<PackageId>Continuum.Streaming.Orleans.TestHarness</PackageId>
 	<Description>Given/When/Then test harness for Continuum.Streaming.Orleans projection grains running in an Orleans TestCluster, with duplicate delivery and replay-after-reactivation checks.</Description>
 	<PackageTags>streaming;projections;orleans;testing;given-when-then;testcluster</PackageTags>
+	<PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+	<None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
 	<PackageReference Include="Microsoft.Orleans.TestingHost" Version="10.4.2" />

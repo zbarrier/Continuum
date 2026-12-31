@@ -8,7 +8,12 @@
 	<PackageId>Continuum.Domain.Orleans.TestHarness</PackageId>
 	<Description>Given/When/Then test harnesses for Continuum.Domain.Orleans event-driven and state machine grains running in an Orleans TestCluster.</Description>
 	<PackageTags>domain;event-sourcing;orleans;testing;given-when-then;testcluster</PackageTags>
+	<PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+	<None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
 	<PackageReference Include="Microsoft.Orleans.TestingHost" Version="10.4.2" />

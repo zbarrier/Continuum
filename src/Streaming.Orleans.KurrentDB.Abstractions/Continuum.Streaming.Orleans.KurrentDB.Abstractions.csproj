@@ -6,7 +6,12 @@
     <Nullable>enable</Nullable>
     <Description>Shared KurrentDB support for Continuum's stream provider and self-hosted subscriptions: connections, the KurrentDB checkpoint store, stream name parsing and partial transaction handling.</Description>
     <IsAotCompatible>true</IsAotCompatible>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="KurrentDB.Client" Version="1.6.1" />

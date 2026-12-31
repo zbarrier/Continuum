@@ -7,7 +7,12 @@
     <RootNamespace>Continuum.Orleans</RootNamespace>
     <Description>Shared Microsoft Orleans building blocks for Continuum: event metadata, event sourcing attributes and their analyzer, the type-mapped JSON grain storage serializer, stream names and tenant keys.</Description>
     <IsAotCompatible>true</IsAotCompatible>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Orleans.Sdk" Version="10.4.2" />

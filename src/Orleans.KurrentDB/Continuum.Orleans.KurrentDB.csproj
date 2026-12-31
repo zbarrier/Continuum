@@ -9,7 +9,12 @@
 	<PackageId>Continuum.Orleans.KurrentDB</PackageId>
 	<Description>Shared KurrentDB building blocks for Continuum's Orleans providers: credential options and the storage exception.</Description>
 	<PackageTags>orleans;kurrentdb;eventstoredb</PackageTags>
+	<PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+	<None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
 	<PackageReference Include="KurrentDB.Client" Version="1.6.1" />
