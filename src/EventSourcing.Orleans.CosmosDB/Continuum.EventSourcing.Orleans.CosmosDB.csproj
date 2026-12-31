@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Continuum.EventSourcing.Orleans.CosmosDB</PackageId>
+    <Description>Azure Cosmos DB log-consistency provider for Microsoft Orleans journaled grains: events are stored as items in a Cosmos DB container.</Description>
+    <PackageTags>event-sourcing;orleans;journaled-grain;log-consistency;cosmosdb;azure</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <!-- GrainStorageSerializer, TypeMapper and the delegates cannot come from configuration. They are set in code or
+         resolved by DefaultCosmosDBLogConsistentStorageOptionsConfigurator, so the binder skipping them is intended. -->
+    <NoWarn>$(NoWarn);SYSLIB1100;SYSLIB1101</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Azure.Cosmos" Version="3.63.3" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Orleans.EventSourcing" Version="10.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Analyzers are not private here, so apps that reference this package also get the event sourcing analyzer in Continuum.Core.Orleans. -->
+    <ProjectReference Include="..\EventSourcing.Orleans\Continuum.EventSourcing.Orleans.csproj" PrivateAssets="contentfiles;build" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

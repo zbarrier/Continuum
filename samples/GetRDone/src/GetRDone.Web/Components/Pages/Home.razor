@@ -1,0 +1,29 @@
+@page "/"
+@attribute [Authorize]
+
+<PageTitle>Home · Get-R-Done</PageTitle>
+
+@* Everyone lands here; each role gets its own home. *@
+<AuthorizeView Roles="@StaffRoles.AnyStaff">
+    <Authorized>
+        <StaffHome />
+    </Authorized>
+    <NotAuthorized>
+        <AuthorizeView Roles="@ClientRoles.AnyClient" Context="client">
+            <Authorized>
+                <ClientHome />
+            </Authorized>
+            <NotAuthorized>
+                <AuthorizeView Roles="@UserRoles.Vendor" Context="vendor">
+                    <Authorized>
+                        <VendorHome />
+                    </Authorized>
+                    <NotAuthorized>
+                        <MudText Typo="Typo.h4" GutterBottom="true">Home</MudText>
+                        <MudText Typo="Typo.body1">The home page for your role is not built yet.</MudText>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </NotAuthorized>
+        </AuthorizeView>
+    </NotAuthorized>
+</AuthorizeView>

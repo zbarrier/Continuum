@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Continuum.EventSourcing.Orleans</PackageId>
+    <Description>Shared Microsoft Orleans log-consistency support for Continuum event-sourced grains: the log view adaptor, event log storage abstraction, tenant routing and telemetry used by storage providers.</Description>
+    <PackageTags>event-sourcing;orleans;journaled-grain;log-consistency;metadata</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Orleans.EventSourcing" Version="10.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Analyzers are not private here, so apps that reference this package also get the event sourcing analyzer in Continuum.Core.Orleans. -->
+    <ProjectReference Include="..\Core.Orleans\Continuum.Core.Orleans.csproj" PrivateAssets="contentfiles;build" />
+    <ProjectReference Include="..\EventSourcing\Continuum.EventSourcing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Continuum.EventSourcing.Orleans.CosmosDB" />
+    <InternalsVisibleTo Include="Continuum.EventSourcing.Orleans.KurrentDB" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

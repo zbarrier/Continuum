@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Duende.IdentityModel" Version="8.1.0" />
+    <PackageReference Include="ManagedCode.Orleans.Identity.Server" Version="10.4.6" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Testcontainers.RavenDb" Version="4.16.0" />
+    <PackageReference Include="Xunit.DependencyInjection" Version="12.0.1" />
+    <PackageReference Include="Xunit.DependencyInjection.Logging" Version="12.0.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\Features\Orders\Grains\GetRDone.Orders.Grains.csproj" />
+    <!-- The order permissions and notifiers ask the Organizations grains who users are, so the test silo hosts them too. -->
+    <ProjectReference Include="..\..\..\..\src\Features\Organizations\Grains\GetRDone.Organizations.Grains.csproj" />
+    <!-- The automations run in GetRDone.Subscriptions.Worker as a cluster client; their tests call them against the test silo. -->
+    <ProjectReference Include="..\..\..\..\src\Features\Orders\Automations\GetRDone.Orders.Automations.csproj" />
+    <ProjectReference Include="$(ContinuumSrc)Domain.Orleans.TestHarness\Continuum.Domain.Orleans.TestHarness.csproj" />
+    <ProjectReference Include="$(ContinuumSrc)Streaming.Orleans.TestHarness\Continuum.Streaming.Orleans.TestHarness.csproj" />
+    <!-- Hosts a test silo, so like GetRDone.Silo it registers the referenced type-mapped types before the mappers are built. -->
+    <ProjectReference Include="$(ContinuumSrc)Core.SourceGenerators\Continuum.Core.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

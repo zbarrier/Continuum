@@ -1,0 +1,86 @@
+@* The descriptions of work the signed-in Credit Approver approved (ApprovedDescriptionsOfWork), most recently approved
+   first, with each order's status now and View to the client order page. *@
+@using GetRDone.Orders.Abstractions.ReadModels
+@inject IClusterClient ClusterClient
+
+<MudTable T="ApprovedDescriptionOfWork" ServerData="LoadAsync" RowsPerPage="10" Hover="true" Elevation="1" Class="@Class">
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">Descriptions of work I approved (@_total)</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Order #</MudTh>
+        <MudTh>Property</MudTh>
+        <MudTh>Form type</MudTh>
+        <MudTh>Version</MudTh>
+        <MudTh>Approved</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh />
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Order #">
+            @if (context.OrderNumber is { } orderNumber)
+            {
+                @orderNumber
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Pending</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Property">@context.PropertyAddress</MudTd>
+        <MudTd DataLabel="Form type">@context.FormTypeName</MudTd>
+        <MudTd DataLabel="Version">@context.DescriptionOfWorkVersion</MudTd>
+        <MudTd DataLabel="Approved">@context.ApprovedAt.ToLocalTime().ToString("MMM d, h:mm tt")</MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Color="ClientOrderPage.StatusColor(context.Status)">@ClientOrderPage.StatusText(context.Status)</MudChip>
+        </MudTd>
+        <MudTd Style="text-align:right">
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="@ClientOrderPage.Url(context.OrderId)">View</MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2">@(_error ?? "No approved descriptions of work")</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="PageSizes" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private static readonly int[] PageSizes = [10, 25, 50];
+
+    private int _total;
+    private string? _error;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private async Task<TableData<ApprovedDescriptionOfWork>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        var tenantId = (await AuthenticationState).User.FindFirst("tenant_id")?.Value;
+        if (string.IsNullOrEmpty(tenantId))
+        {
+            return Show([], 0, "Your account has no tenant.");
+        }
+
+        var result = await ClusterClient.GetApprovedDescriptionsOfWorkGrain(tenantId)
+            .GetDescriptionsOfWorkAsync(state.Page * state.PageSize, state.PageSize);
+        return result.IsSuccess
+            ? Show(result.Value.DescriptionsOfWork, result.Value.TotalCount, null)
+            : Show([], 0, "The approved descriptions of work could not be loaded.");
+    }
+
+    private TableData<ApprovedDescriptionOfWork> Show(ApprovedDescriptionOfWork[] descriptionsOfWork, int total, string? error)
+    {
+        _error = error;
+        if (_total != total)
+        {
+            _total = total;
+            StateHasChanged();
+        }
+        return new TableData<ApprovedDescriptionOfWork> { Items = descriptionsOfWork, TotalItems = total };
+    }
+}

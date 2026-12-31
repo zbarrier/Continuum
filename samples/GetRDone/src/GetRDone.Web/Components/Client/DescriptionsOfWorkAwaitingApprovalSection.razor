@@ -1,0 +1,82 @@
+@* The client's descriptions of work awaiting approval (DescriptionsOfWorkAwaitingApproval), waiting longest first; the
+   Credit Approver's work list, with Review to the client order page, where they approve. *@
+@using GetRDone.Orders.Abstractions.ReadModels
+@inject IClusterClient ClusterClient
+
+<MudTable T="DescriptionOfWorkAwaitingApproval" ServerData="LoadAsync" RowsPerPage="10" Hover="true" Elevation="1" Class="@Class">
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">Descriptions of work awaiting approval (@_total)</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Order #</MudTh>
+        <MudTh>Property</MudTh>
+        <MudTh>Form type</MudTh>
+        <MudTh>Version</MudTh>
+        <MudTh>Submitted</MudTh>
+        <MudTh />
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Order #">
+            @if (context.OrderNumber is { } orderNumber)
+            {
+                @orderNumber
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Pending</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Property">@context.PropertyAddress</MudTd>
+        <MudTd DataLabel="Form type">@context.FormTypeName</MudTd>
+        <MudTd DataLabel="Version">@context.DescriptionOfWorkVersion</MudTd>
+        <MudTd DataLabel="Submitted">@context.SubmittedAt.ToLocalTime().ToString("MMM d, h:mm tt")</MudTd>
+        <MudTd Style="text-align:right">
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Href="@ClientOrderPage.Url(context.OrderId)">Review</MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2">@(_error ?? "No descriptions of work awaiting approval")</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="PageSizes" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    private static readonly int[] PageSizes = [10, 25, 50];
+
+    private int _total;
+    private string? _error;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private async Task<TableData<DescriptionOfWorkAwaitingApproval>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        var tenantId = (await AuthenticationState).User.FindFirst("tenant_id")?.Value;
+        if (string.IsNullOrEmpty(tenantId))
+        {
+            return Show([], 0, "Your account has no tenant.");
+        }
+
+        var result = await ClusterClient.GetDescriptionsOfWorkAwaitingApprovalGrain(tenantId)
+            .GetDescriptionsOfWorkAsync(state.Page * state.PageSize, state.PageSize);
+        return result.IsSuccess
+            ? Show(result.Value.DescriptionsOfWork, result.Value.TotalCount, null)
+            : Show([], 0, "The descriptions of work could not be loaded.");
+    }
+
+    private TableData<DescriptionOfWorkAwaitingApproval> Show(DescriptionOfWorkAwaitingApproval[] descriptionsOfWork, int total, string? error)
+    {
+        _error = error;
+        if (_total != total)
+        {
+            _total = total;
+            StateHasChanged();
+        }
+        return new TableData<DescriptionOfWorkAwaitingApproval> { Items = descriptionsOfWork, TotalItems = total };
+    }
+}

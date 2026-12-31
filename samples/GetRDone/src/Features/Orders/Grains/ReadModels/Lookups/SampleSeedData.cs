@@ -1,0 +1,44 @@
+using GetRDone.Orders.Abstractions.ReadModels;
+
+namespace GetRDone.Orders.Grains.ReadModels;
+
+/// <summary>
+///     The catalogs the sample seeds into its read models, matching the event model's seed data chapter. A full application
+///     would project these read models from the events of the aggregates that own the data. The tenant's organizations and
+///     users come from the Organizations feature, which the silo's startup seeder fills.
+/// </summary>
+public sealed class SampleSeedData : IReadModelSeedData
+{
+    public const string TenantId = "summit";
+
+    private static readonly ReadModelSeed Seed = new(
+        IntendedUses:
+        [
+            new("summit|ad86c5b7", 1, "Refinance"),
+            new("summit|b3c94e12", 1, "Purchase"),
+            new("summit|4c19e7a2", 1, "Construction"),
+            new("summit|e81d3f06", 1, "Other")
+        ],
+        DocumentTypes:
+        [
+            new("summit|3e7a9c15", 1, "Lease agreements"),
+            new("summit|5f1c8e24", 1, "Rent roll"),
+            new("summit|9b4d2a71", 1, "Operating statements"),
+            new("summit|7d2e9b40", 1, "Other")
+        ],
+        OrderableServices:
+        [
+            new("summit|5a1f0c3e", 1, "Appraisal Commercial",
+            [
+                new("summit|e5a1c9d3", 1, "Market Value Interior Inspection"),
+                new("summit|f3a8d215", 1, "Market Value Exterior Inspection")
+            ]),
+            new("summit|7d2e4b90", 1, "Appraisal Residential",
+            [
+                new("summit|1b6c9e47", 1, "Uniform Residential Appraisal Report (1004)"),
+                new("summit|9e4f2a68", 1, "Exterior-Only Inspection (2055)")
+            ])
+        ]);
+
+    public ReadModelSeed? GetSeed(string? tenantId) => tenantId == TenantId ? Seed : null;
+}
