@@ -16,6 +16,7 @@ namespace Continuum.Streaming.Orleans.KurrentDB.StreamProvider.Tests.Grains;
 ///     <see cref="ProjectionGrain{TGrain, TState}.Subscriptions" /> would create a second, duplicate subscription.
 /// </remarks>
 [ImplicitStreamSubscription(Constants.ImplicitStreamNamespace)]
+[ImplicitStreamSubscription(Constants.ReplayStreamNamespace)]
 public class ImplicitChatProjectionGrain
     : ProjectionGrain<ImplicitChatProjectionGrain, ImplicitChatProjectionState>, IImplicitChatProjectionGrain
 {

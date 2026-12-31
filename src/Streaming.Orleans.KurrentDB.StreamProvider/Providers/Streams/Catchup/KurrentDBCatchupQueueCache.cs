@@ -141,7 +141,7 @@ public class KurrentDBCatchupQueueCache : IKurrentDBCatchupQueueCache
                 skippedTail = TrySkip(queueMessage, skippedTail);
                 continue;
             }
-            if (_pending.Count > 0 && string.Equals(queueMessage.StreamName.Value, KurrentDBStreamedEventConversions.CheckpointStreamName.Value, StringComparison.Ordinal))
+            if (_pending.Count > 0 && IsCheckpointMarker(queueMessage))
             {
                 // A checkpoint marker only advances the checkpoint, which must not pass a transaction still being read.
                 // The next marker after the transaction completes covers it.
@@ -245,6 +245,9 @@ public class KurrentDBCatchupQueueCache : IKurrentDBCatchupQueueCache
 
     private int _pendingSkipped;
 
+    private static bool IsCheckpointMarker(StreamedEvent<KurrentDBRawEvent> queueMessage) =>
+        string.Equals(queueMessage.StreamName.Value, KurrentDBStreamedEventConversions.CheckpointStreamName.Value, StringComparison.Ordinal);
+
     private bool BelongsToPending(StreamedEvent<KurrentDBRawEvent> queueMessage) =>
         _pending[0].Message.Metadata.TransactionId is { } transactionId && queueMessage.Metadata.TransactionId == transactionId;
 
@@ -268,6 +271,10 @@ public class KurrentDBCatchupQueueCache : IKurrentDBCatchupQueueCache
     ///     The records share the commit position, so the event index is what tells them apart. The cache positions a
     ///     cursor opened at a token on the newest record at or before it and reads forward, so records sharing one token
     ///     would put every stream's cursor on the last record, past the records of the streams cached before it.
+    ///
+    ///     A checkpoint marker is cached on its own and usually shares its position with the last event before it, as
+    ///     KurrentDB sends a checkpoint at the end of catch-up. It takes the highest event index, so its token sorts
+    ///     after every event at that position and a cursor opened at one of them never starts on the marker.
     /// </remarks>
     private ulong? CacheTransaction(DateTime dequeueTimeUtc, List<CachedMessage> cachedMessages, List<StreamPosition> streamPositions, ulong? skippedTail)
     {
@@ -363,7 +370,7 @@ public class KurrentDBCatchupQueueCache : IKurrentDBCatchupQueueCache
             _logger.TransactionTooLargeForCache(last.Metadata.TransactionId, events.Count, last.EventId, last.EventType, last.StreamName.Value, last.Cursor.SequenceNumber, streamId, ex.Size, ex.BlockSize);
             throw new KurrentDBTransactionTooLargeForCacheException(last.Metadata.TransactionId, (ulong)last.Cursor.SequenceNumber, ex.Size, ex.BlockSize, ex);
         }
-        cachedMessage.EventIndex = eventIndex;
+        cachedMessage.EventIndex = IsCheckpointMarker(last) ? int.MaxValue : eventIndex;
         cachedMessages.Add(cachedMessage);
         streamPositions.Add(new StreamPosition(streamId, _dataAdapter.GetSequenceToken(ref cachedMessage)));
         return true;

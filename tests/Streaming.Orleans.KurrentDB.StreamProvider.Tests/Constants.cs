@@ -80,4 +80,19 @@ public static class Constants
     ///     The connection of the fan-out provider to the second database.
     /// </summary>
     public const string FanOutDedicatedConnection = "fanout-dedicated";
+
+    /// <summary>
+    ///     A stream provider that is only started after the events it reads have been saved.
+    /// </summary>
+    public const string ReplayProviderName = "KurrentDBStream-Replay";
+
+    /// <summary>
+    ///     The grain type, and so the KurrentDB stream name prefix, of the event-sourced grain the replay provider reads.
+    /// </summary>
+    public const string ReplayStreamPrefix = "replay";
+
+    /// <summary>
+    ///     The provider-qualified namespace the replay provider delivers <see cref="ReplayStreamPrefix" /> on.
+    /// </summary>
+    public const string ReplayStreamNamespace = ReplayProviderName + ":" + ReplayStreamPrefix;
 }
