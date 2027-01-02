@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 
+using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.Serialization.Orleans;
 using Continuum.TypeMapping;
@@ -285,7 +286,7 @@ public class CosmosDBLogConsistentStorage : ILogConsistentStorage, ILifecyclePar
 
     /// <inheritdoc />
     public async Task<int> AppendAsync<TLogEntry>(string grainTypeName, GrainId grainId, IList<TLogEntry> entries, int expectedVersion, Guid transactionId,
-        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null)
+        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null, IReadOnlyList<EventCause?>? causes = null)
     {
         EnsureInitialized();
         ArgumentNullException.ThrowIfNull(entries);
@@ -293,6 +294,10 @@ public class CosmosDBLogConsistentStorage : ILogConsistentStorage, ILifecyclePar
         if (streamTargets is not null && streamTargets.Count != entries.Count)
         {
             throw new ArgumentException("There must be one stream target list per entry.", nameof(streamTargets));
+        }
+        if (causes is not null && causes.Count != entries.Count)
+        {
+            throw new ArgumentException("There must be one cause per entry.", nameof(causes));
         }
 
         var streamName = GetStreamName(grainId);
@@ -313,7 +318,7 @@ public class CosmosDBLogConsistentStorage : ILogConsistentStorage, ILifecyclePar
         using var operation = _instrumentation.Start(LogConsistentStorageInstrumentation.AppendOperation, grainTypeName, grainId, streamName);
         try
         {
-            return await AppendCoreAsync(grainTypeName, grainId, streamName, entries, expectedVersion, transactionId, streamTargets, operation).ConfigureAwait(false);
+            return await AppendCoreAsync(grainTypeName, grainId, streamName, entries, expectedVersion, transactionId, streamTargets, causes, operation).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -323,7 +328,7 @@ public class CosmosDBLogConsistentStorage : ILogConsistentStorage, ILifecyclePar
     }
 
     private async Task<int> AppendCoreAsync<TLogEntry>(string grainTypeName, GrainId grainId, string streamName, IList<TLogEntry> entries, int expectedVersion,
-        Guid transactionId, IReadOnlyList<FormattedStreamTargets?>? streamTargets, LogConsistentStorageInstrumentation.Operation operation)
+        Guid transactionId, IReadOnlyList<FormattedStreamTargets?>? streamTargets, IReadOnlyList<EventCause?>? causes, LogConsistentStorageInstrumentation.Operation operation)
     {
         var transaction = _container.CreateTransactionalBatch(new PartitionKey(streamName));
         ulong currentVersion = (ulong)expectedVersion;
@@ -396,6 +401,8 @@ public class CosmosDBLogConsistentStorage : ILogConsistentStorage, ILifecyclePar
                 TransactionSize = entries.Count,
                 TraceId = traceId,
                 SpanId = spanId,
+                CorrelationId = causes?[index]?.CorrelationId,
+                CausationId = causes?[index]?.CausationId,
                 StreamTargets = targets?.TransactionScoped is { Count: > 0 } transactionScoped ? [.. transactionScoped] : null,
                 EventScopedStreamTargets = targets?.EventScoped is { Count: > 0 } eventScoped ? [.. eventScoped] : null,
                 DataType = _typeMapper.GetTypeName(entry.GetType()),

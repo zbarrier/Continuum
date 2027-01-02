@@ -87,7 +87,9 @@ builder.AddStreamNameParser<MyStreamNameParser>("orders");
 
 ## Event metadata
 
-`IEventMetadata` (namespace `Continuum.Events`) is the metadata stored with an event: a read-only dictionary of strings, along with its trace context, transaction and stream targets. Names that start with `$` are reserved. `EventMetadata` in [Continuum.Core.Orleans](https://github.com/zbarrier/Continuum/blob/main/src/Core.Orleans/README.md) implements it.
+`IEventMetadata` (namespace `Continuum.Events`) is the metadata stored with an event: a read-only dictionary of strings, along with its trace context, correlation and causation IDs, transaction and stream targets. Names that start with `$` are reserved. `EventMetadata` in [Continuum.Core.Orleans](https://github.com/zbarrier/Continuum/blob/main/src/Core.Orleans/README.md) implements it.
+
+`EventCause` is why an event was produced: the `CorrelationId` of its business process, and as `CausationId` the ID of the event it reacts to. See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
 
 ## Errors
 

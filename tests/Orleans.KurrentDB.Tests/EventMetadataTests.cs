@@ -42,6 +42,16 @@ public class EventMetadataTests
     }
 
     [Fact]
+    public void Create_Keeps_The_Cause_Without_Entries()
+    {
+        var metadata = EventMetadata.Create(null, null, null, null, null, null, null, correlationId: "process", causationId: "event");
+
+        Assert.Equal("process", metadata.CorrelationId);
+        Assert.Equal("event", metadata.CausationId);
+        Assert.Empty(metadata);
+    }
+
+    [Fact]
     public void Create_Keeps_A_Valid_Transaction_Without_Entries()
     {
         var transaction = new TransactionInfo(Guid.CreateVersion7(), 3, 2, 1);

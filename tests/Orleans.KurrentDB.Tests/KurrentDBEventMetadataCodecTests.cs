@@ -110,6 +110,30 @@ public class KurrentDBEventMetadataCodecTests
         Assert.Equal("value", entry.Value.GetString());
     }
 
+    // KurrentDB's $by_correlation_id projection reads these names.
+    [Fact]
+    public void Write_Records_The_Cause_Under_The_Names_KurrentDB_Uses()
+    {
+        var bytes = KurrentDBEventMetadataCodec.Write(null, cause: new EventCause("process", "event"));
+
+        var document = Parse(bytes);
+        Assert.Equal(2, document.Count);
+        Assert.Equal("process", document["$correlationId"].GetString());
+        Assert.Equal("event", document["$causationId"].GetString());
+        var read = KurrentDBEventMetadataCodec.Read(bytes);
+        Assert.Equal("process", read.CorrelationId);
+        Assert.Equal("event", read.CausationId);
+        Assert.Empty(read);
+    }
+
+    [Fact]
+    public void Write_Omits_A_Missing_Causation_Id()
+    {
+        var document = Parse(KurrentDBEventMetadataCodec.Write(null, cause: new EventCause("process")));
+
+        Assert.Equal("$correlationId", Assert.Single(document).Key);
+    }
+
     [Fact]
     public void Write_Records_The_Transaction_As_Invariant_Strings()
     {
@@ -190,15 +214,17 @@ public class KurrentDBEventMetadataCodecTests
     }
 
     [Fact]
-    public void WriteAll_Round_Trips_Tracing_And_Transaction()
+    public void WriteAll_Round_Trips_Tracing_Cause_And_Transaction()
     {
         var transaction = new TransactionInfo(Guid.CreateVersion7(), 3, 2, 1);
-        var metadata = EventMetadata.Create([new("name", "value")], "trace", "span", transaction);
+        var metadata = EventMetadata.Create([new("name", "value")], "trace", "span", transaction, null, null, null, correlationId: "process", causationId: "event");
 
         var read = KurrentDBEventMetadataCodec.Read(KurrentDBEventMetadataCodec.WriteAll(metadata));
 
         Assert.Equal("trace", read.TraceId);
         Assert.Equal("span", read.SpanId);
+        Assert.Equal("process", read.CorrelationId);
+        Assert.Equal("event", read.CausationId);
         Assert.Equal("value", read["name"]);
         Assert.Equal(transaction.TransactionId, read.TransactionId);
         Assert.Equal(transaction.TransactionPartitionIndex, read.TransactionPartitionIndex);

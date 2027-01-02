@@ -4,6 +4,7 @@ using Continuum.CSharpFunctionalExtensions;
 using Continuum.Domain;
 using Continuum.Domain.Orleans;
 using Continuum.Domain.Orleans.TestHarness;
+using Continuum.Events;
 using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions;
@@ -75,7 +76,7 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(Automation);
         await Given();
 
-        await When(() => Generator.IssueOrderNumbersAsync([order1, order2]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(order1, order2)));
 
         Then<IssueOrderNumbersResponse>(response =>
         {
@@ -97,7 +98,7 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(Automation);
         await Given(Issued(TestData.At, NewOrderId(), 610_696), Issued(TestData.At, NewOrderId(), 610_697));
 
-        await When(() => Generator.IssueOrderNumbersAsync([order]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(order)));
 
         Then<IssueOrderNumbersResponse>(response =>
             Assert.Equal(new Dictionary<string, long> { [order] = 610_698 }, response.OrderNumbers));
@@ -110,7 +111,7 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(Automation);
         await Given(Issued(TestData.At, order1, 610_696), Issued(TestData.At, order2, 610_697));
 
-        await When(() => Generator.IssueOrderNumbersAsync([order2, order1, order2]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(order2, order1, order2)));
 
         Then<IssueOrderNumbersResponse>(response =>
         {
@@ -127,7 +128,7 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(Automation);
         await Given(Issued(TestData.At, issuedOrder, 610_696));
 
-        await When(() => Generator.IssueOrderNumbersAsync([issuedOrder, newOrder]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(issuedOrder, newOrder)));
 
         Then<IssueOrderNumbersResponse>(response =>
         {
@@ -143,9 +144,9 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(Automation);
         await Given();
 
-        await When(() => Generator.IssueOrderNumbersAsync([NewOrderId(), TenantKey.Create(TestData.TenantId, Guid.NewGuid().ToString())]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(NewOrderId(), TenantKey.Create(TestData.TenantId, Guid.NewGuid().ToString()))));
 
-        ThenError<ValidationError>(error => Assert.Equal("OrderIds[1]", Assert.Single(error.Entries).Target));
+        ThenError<ValidationError>(error => Assert.Equal("Orders[1].OrderId", Assert.Single(error.Entries).Target));
     }
 
     [Fact]
@@ -154,7 +155,7 @@ public sealed class OrderNumberGeneratorTests
         GivenSignedIn(RequestedByUsers.InTenant(RequestedByUsers.ClientUser1, _tenantId));
         await Given();
 
-        await When(() => Generator.IssueOrderNumbersAsync([NewOrderId()]));
+        await When(() => Generator.IssueOrderNumbersAsync(Requests(NewOrderId())));
 
         ThenError<RequestError>(error => Assert.Equal(ErrorCodes.PermissionDenied, error.Code));
     }
@@ -163,12 +164,15 @@ public sealed class OrderNumberGeneratorTests
     public async Task Issue_RejectsAnUnauthenticatedCaller()
     {
         // Orleans Identity rejects the call before it reaches the grain, so this calls the grain directly instead of using When.
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Generator.IssueOrderNumbersAsync([NewOrderId()]));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Generator.IssueOrderNumbersAsync(Requests(NewOrderId())));
     }
 
     private ClaimsPrincipal Automation => AutomationUser.OrderNumberAssigner.CreatePrincipal(_tenantId);
 
     private string NewOrderId() => TenantKey.Create(_tenantId, Guid.NewGuid().ToString());
+
+    private static IssueOrderNumber[] Requests(params string[] orderIds)
+        => [.. orderIds.Select(orderId => new IssueOrderNumber(orderId, EventCause.NewProcess()))];
 
     private OrderNumberIssued Issued(DateTimeOffset occurredAt, string orderId, long orderNumber) => new()
     {

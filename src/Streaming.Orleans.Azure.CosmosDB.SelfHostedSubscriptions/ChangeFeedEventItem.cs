@@ -79,6 +79,14 @@ public sealed class ChangeFeedEventItem
     [JsonPropertyName("spanId")]
     public string? SpanId { get; init; }
 
+    /// <summary>The ID of the business process the event belongs to, or <see langword="null"/> when there was none.</summary>
+    [JsonPropertyName("correlationId")]
+    public string? CorrelationId { get; init; }
+
+    /// <summary>The ID of the event this one is a reaction to, or <see langword="null"/> when it is not a reaction.</summary>
+    [JsonPropertyName("causationId")]
+    public string? CausationId { get; init; }
+
     /// <summary>Additional grain identifiers whose streams should receive the event's whole append (events only).</summary>
     [JsonPropertyName("streamTargets")]
     public string[]? StreamTargets { get; init; }

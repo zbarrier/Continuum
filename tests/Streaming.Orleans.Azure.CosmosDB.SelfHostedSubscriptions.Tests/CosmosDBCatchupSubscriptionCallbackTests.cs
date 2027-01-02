@@ -200,7 +200,7 @@ public class CosmosDBCatchupSubscriptionCallbackTests
 
         await harness.Subscription.HandleChangeStreamAsync(new LeaseContext("0"), Changes(
             Appended(5, 1, "event-1", $$"""
-                "txId":"{{transactionId}}","txSize":3,"traceId":"{{TraceId}}","spanId":"{{SpanId}}","streamTargets":["order/1"],"eventScopedStreamTargets":["order/2"]
+                "txId":"{{transactionId}}","txSize":3,"traceId":"{{TraceId}}","spanId":"{{SpanId}}","correlationId":"process-1","causationId":"event-1","streamTargets":["order/1"],"eventScopedStreamTargets":["order/2"]
                 """)), CancellationToken.None);
 
         var metadata = Assert.Single(harness.Subscription.ReceivedEvents).Metadata;
@@ -210,6 +210,8 @@ public class CosmosDBCatchupSubscriptionCallbackTests
         Assert.Equal(1, metadata.TransactionPartitionIndex);
         Assert.Equal(TraceId, metadata.TraceId);
         Assert.Equal(SpanId, metadata.SpanId);
+        Assert.Equal("process-1", metadata.CorrelationId);
+        Assert.Equal("event-1", metadata.CausationId);
         Assert.Equal(["order/1"], metadata.StreamTargets);
         Assert.Equal(["order/2"], metadata.EventScopedStreamTargets);
     }

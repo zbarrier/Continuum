@@ -19,7 +19,8 @@ public class StreamedEventJsonStorageTests
     {
         var transactionId = Guid.CreateVersion7();
         var metadata = EventMetadata.Create(
-            [new("tenant", "acme")], "trace-1", "span-1", new TransactionInfo(transactionId, 3, 2, 1));
+            [new("tenant", "acme")], "trace-1", "span-1", new TransactionInfo(transactionId, 3, 2, 1), null, null, null,
+            correlationId: "process-1", causationId: "event-1");
         var original = Event(metadata);
 
         var restored = RoundTrip(new Holder { Event = original }).Event!;
@@ -32,6 +33,8 @@ public class StreamedEventJsonStorageTests
         Assert.Equal("acme", restored.Metadata.GetValueOrDefault("tenant"));
         Assert.Equal("trace-1", restored.Metadata.TraceId);
         Assert.Equal("span-1", restored.Metadata.SpanId);
+        Assert.Equal("process-1", restored.Metadata.CorrelationId);
+        Assert.Equal("event-1", restored.Metadata.CausationId);
         Assert.Equal(transactionId, restored.Metadata.TransactionId);
         Assert.Equal(3, restored.Metadata.TransactionSize);
         Assert.Equal(2, restored.Metadata.TransactionPartitionSize);

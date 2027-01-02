@@ -85,6 +85,8 @@ Instead, the data travels on the pending submission entry:
 - Retries reuse the payload because it stays on the pending entries until Orleans removes the written range. When the coordinator's own stream has moved, Orleans drops the stale conditional entries with their payload. When only a secondary grain's stream has moved, the coordinator's version is unchanged and Orleans would keep retrying, so the adaptor drops the entries itself and reports the conflict on the transaction.
 - The coordinator always has at least one event, so the payload always has an entry to ride on.
 - Ambiguous outcomes are resolved on the coordinator's stream with `GetTransactionIdAsync`, since the same transaction ID is written to every stream in the append.
+- Each event's cause is recorded when it is applied, in the coordinator's and the participants' sessions, and travels with the prepared events. It is never read while writing, because one write can combine events from several calls.
+
 
 ## Existing building blocks
 
@@ -95,7 +97,7 @@ Instead, the data travels on the pending submission entry:
 
 - `IMultiStreamLogConsistentStorage` (EventSourcing.Orleans) extends `ILogConsistentStorage` with `AppendAsync(IReadOnlyList<LogStream> streams, IReadOnlyList<LogRecord<TLogEntry>> records, Guid transactionId)`, which returns each stream's new version. It is store-agnostic; grains and the coordinator depend only on it, never on KurrentDB types.
 - `LogStream` is one grain's log: grain type, grain ID, and a nullable expected version. `null` means no version check; `0` means the log must not exist. A grain may appear only once, and the first is the coordinator.
-- `LogRecord<TLogEntry>` is one event: the index of its stream, the entry, and its optional stream targets. Records are appended in the given order across all streams, and at least one is required. A stream with an expected version and no records is only checked.
+- `LogRecord<TLogEntry>` is one event: the index of its stream, the entry, its optional stream targets, and its optional cause (correlation and causation IDs). Records are appended in the given order across all streams, and at least one is required. A stream with an expected version and no records is only checked.
 - A version conflict on any log throws `LogAppendConflictException` (an `InconsistentStateException`) listing each `LogAppendConflict` (grain, expected version, actual version). Nothing is appended. A missing log reports actual version 0.
 - The KurrentDB implementation maps this to `AppendRecordsAsync` (KurrentDB.Client 1.6.0, server 26.1+) with one `AppendRecord` per entry and one `StreamStateCheck` per expected version, and translates `AppendConsistencyViolationException` to `LogAppendConflictException`. Transaction metadata uses the total event count as the transaction size and each stream's event count as its partition size.
 - A transaction cannot span tenants. `TenantLogConsistentStorage` routes a multi-stream append to the shared tenant's storage and throws `ArgumentException` when the grains belong to different tenants (a grain without a tenant counts as its own group).

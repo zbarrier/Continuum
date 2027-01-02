@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Reflection;
 
+using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.Orleans.Transactions;
 
@@ -123,16 +124,28 @@ internal class LogViewAdaptor<TLogView, TLogEntry> : PrimaryBasedLogViewAdaptor<
     /// <inheritdoc />
     /// <remarks>
     ///     Orleans submits a batch synchronously, so the host's pending transaction (if any) belongs to this entry. Only
-    ///     the entry's own event is applied to the view; the participants' events are only appended.
+    ///     the entry's own event is applied to the view; the participants' events are only appended. The cause is read here
+    ///     because one write can hold entries from several grain calls, so it has no single request context of its own.
     /// </remarks>
     protected override TransactionSubmissionEntry MakeSubmissionEntry(TLogEntry entry)
-        => new() { Entry = entry, Transaction = (Host as ITransactionSubmissionSource)?.PendingTransaction };
+    {
+        var source = Host as ITransactionSubmissionSource;
+        return new()
+        {
+            Entry = entry,
+            Transaction = source?.PendingTransaction,
+            Cause = source?.TakeNextEventCause() ?? EventCauseContext.Current,
+        };
+    }
 
     /// <summary>A submission entry that may belong to a multi-stream transaction.</summary>
     internal sealed class TransactionSubmissionEntry : SubmissionEntry<TLogEntry>
     {
         /// <summary>The transaction the entry belongs to, or <see langword="null"/> for a normal submission.</summary>
         public TransactionSubmission? Transaction { get; init; }
+
+        /// <summary>Why the event was produced, or <see langword="null"/> when it was raised outside any process.</summary>
+        public EventCause? Cause { get; init; }
     }
 
     /// <summary>
@@ -227,9 +240,10 @@ internal class LogViewAdaptor<TLogView, TLogEntry> : PrimaryBasedLogViewAdaptor<
         try
         {
             var logEntries = updates.Select(x => x.Entry!).ToImmutableList();
+            var causes = Array.ConvertAll(updates, x => x.Cause);
             _globalVersion = transaction is not null
-                ? await AppendTransactionAsync(transaction, logEntries, expectedVersion)
-                : await _logStorage.AppendAsync(_grainTypeName, Services.GrainId, logEntries, expectedVersion, transactionId, GetStreamTargets(logEntries));
+                ? await AppendTransactionAsync(transaction, logEntries, causes, expectedVersion)
+                : await _logStorage.AppendAsync(_grainTypeName, Services.GrainId, logEntries, expectedVersion, transactionId, GetStreamTargets(logEntries), causes);
             batchAppended = true;
             Services.Log(LogLevel.Debug, "write ({0} updates) success {1}", updates.Length, logEntries);
             UpdateConfirmedView(logEntries);
@@ -330,7 +344,7 @@ internal class LogViewAdaptor<TLogView, TLogEntry> : PrimaryBasedLogViewAdaptor<
     ///     logic generated them.
     /// </summary>
     /// <returns>The grain's log version after the append.</returns>
-    private async Task<int> AppendTransactionAsync(TransactionSubmission transaction, IList<TLogEntry> logEntries, int expectedVersion)
+    private async Task<int> AppendTransactionAsync(TransactionSubmission transaction, IList<TLogEntry> logEntries, EventCause?[] causes, int expectedVersion)
     {
         if (_logStorage is not IMultiStreamLogConsistentStorage multiStreamStorage)
         {
@@ -346,14 +360,18 @@ internal class LogViewAdaptor<TLogView, TLogEntry> : PrimaryBasedLogViewAdaptor<
             streams.Add(new(participant.GrainId.Type.ToString()!, participant.GrainId, participant.ExpectedVersion));
         }
         // Participants may use a different event base type, so entries are appended as objects; they are serialized
-        // by their runtime type. A participant's events keep the targets the participant chose while it prepared.
+        // by their runtime type. A participant's events keep the targets and causes the participant chose while it prepared.
         var records = new List<LogRecord<object>>(transaction.Records.Count);
         var nextEntry = 0;
         foreach (var record in transaction.Records)
         {
-            records.Add(record.Participant is { } participant
-                ? new(participant + 1, record.Event!, record.StreamTargets)
-                : new(0, logEntries[nextEntry], GetStreamTargets(logEntries[nextEntry++])));
+            if (record.Participant is { } participant)
+            {
+                records.Add(new(participant + 1, record.Event!, record.StreamTargets, record.Cause));
+                continue;
+            }
+            records.Add(new(0, logEntries[nextEntry], GetStreamTargets(logEntries[nextEntry]), causes[nextEntry]));
+            nextEntry++;
         }
         if (nextEntry != logEntries.Count)
         {

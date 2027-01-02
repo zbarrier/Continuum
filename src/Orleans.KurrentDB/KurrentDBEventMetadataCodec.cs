@@ -17,7 +17,12 @@ namespace Continuum.Orleans.KurrentDB;
 ///         treat a non-empty slot as proof of who wrote it.
 ///     </para>
 ///     <para>
-///         Reading lifts the reserved tracing entries onto their own values and passes everything else through as
+///         KurrentDB's own projections also read it: "$correlationId" is what the <c>$by_correlation_id</c> system
+///         projection groups events by. Names that begin with "$" belong to KurrentDB, and the ones this codec writes
+///         are used exactly as KurrentDB defines them.
+///     </para>
+///     <para>
+///         Reading lifts the reserved entries onto their own values and passes everything else through as
 ///         metadata. Values are surfaced as text: JSON is a structured format, but this contract deliberately does not
 ///         interpret structure, because nothing here knows what type a nested value was meant to be. Callers that need
 ///         structure should put it in the event payload, where the type mapper and serde resolve it properly.
@@ -34,6 +39,17 @@ public static class KurrentDBEventMetadataCodec
     ///     The metadata name the KurrentDB client writes the W3C span id to.
     /// </summary>
     public const string SpanIdName = "$spanId";
+
+    /// <summary>
+    ///     The metadata name the business process's identifier is written under, which KurrentDB's
+    ///     <c>$by_correlation_id</c> projection reads by default.
+    /// </summary>
+    public const string CorrelationIdName = "$correlationId";
+
+    /// <summary>
+    ///     The metadata name KurrentDB defines for the identifier of the event that caused this one.
+    /// </summary>
+    public const string CausationIdName = "$causationId";
 
     /// <summary>
     ///     The metadata name the Orleans stream id is written under by the stream provider.
@@ -102,8 +118,8 @@ public static class KurrentDBEventMetadataCodec
     /// </summary>
     /// <param name="metadata">The raw metadata bytes as read from KurrentDB.</param>
     /// <returns>
-    ///     The producer's entries, with the reserved tracing entries and the transaction grouping lifted onto the
-    ///     typed properties of the result. Never <see langword="null" />.
+    ///     The producer's entries, with the reserved tracing and cause entries and the transaction grouping lifted onto
+    ///     the typed properties of the result. Never <see langword="null" />.
     /// </returns>
     /// <remarks>
     ///     Metadata that is absent, empty, or not a JSON object yields empty metadata rather than throwing. A silo
@@ -126,6 +142,8 @@ public static class KurrentDBEventMetadataCodec
             }
             string? traceId = null;
             string? spanId = null;
+            string? correlationId = null;
+            string? causationId = null;
             string? transactionId = null;
             string? transactionSize = null;
             string? partitionSize = null;
@@ -144,6 +162,16 @@ public static class KurrentDBEventMetadataCodec
                 if (property.NameEquals(SpanIdName))
                 {
                     spanId = ReadValue(property.Value);
+                    continue;
+                }
+                if (property.NameEquals(CorrelationIdName))
+                {
+                    correlationId = ReadValue(property.Value);
+                    continue;
+                }
+                if (property.NameEquals(CausationIdName))
+                {
+                    causationId = ReadValue(property.Value);
                     continue;
                 }
                 // Lifted onto Transaction rather than left in the bag, so the grouping has one representation and
@@ -187,7 +215,8 @@ public static class KurrentDBEventMetadataCodec
                 (values ??= []).Add(new KeyValuePair<string, string?>(property.Name, ReadValue(property.Value)));
             }
             var transaction = ReadTransaction(transactionId, transactionSize, partitionSize, partitionIndex);
-            return EventMetadata.Create(values, traceId, spanId, transaction, coordinatorId, streamTargets, eventScopedStreamTargets);
+            return EventMetadata.Create(values, traceId, spanId, transaction, coordinatorId, streamTargets, eventScopedStreamTargets,
+                correlationId, causationId);
         }
         catch (JsonException)
         {
@@ -272,18 +301,19 @@ public static class KurrentDBEventMetadataCodec
     /// </param>
     /// <param name="streamTargets">Additional grain identifiers whose streams should receive the whole transaction.</param>
     /// <param name="eventScopedStreamTargets">Additional grain identifiers whose streams should receive only this event.</param>
+    /// <param name="cause">The business process the event belongs to and the event it reacts to, or <see langword="null" />.</param>
     /// <remarks>
     ///     Tracing is deliberately not written here. The client injects it during the append, merging it into this
     ///     document, and it is the only component that knows the activity actually in effect at that moment.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="transaction"/> does not describe a consistent group.</exception>
     public static byte[]? Write(IEventMetadata? metadata, TransactionInfo? transaction = null, string? transactionCoordinatorId = null,
-        IReadOnlyList<string>? streamTargets = null, IReadOnlyList<string>? eventScopedStreamTargets = null)
+        IReadOnlyList<string>? streamTargets = null, IReadOnlyList<string>? eventScopedStreamTargets = null, EventCause? cause = null)
     {
         transaction?.EnsureValid(nameof(transaction));
         var hasMetadata = metadata is not null && metadata.Count > 0;
         var hasTargets = streamTargets is { Count: > 0 } || eventScopedStreamTargets is { Count: > 0 };
-        if (!hasMetadata && transaction is null && !hasTargets)
+        if (!hasMetadata && transaction is null && !hasTargets && cause is null)
         {
             return null;
         }
@@ -295,6 +325,7 @@ public static class KurrentDBEventMetadataCodec
             {
                 WriteEntries(writer, metadata!);
             }
+            WriteCause(writer, cause?.CorrelationId, cause?.CausationId);
             if (transaction is { } info)
             {
                 WriteTransaction(writer, info, transactionCoordinatorId);
@@ -314,7 +345,7 @@ public static class KurrentDBEventMetadataCodec
     /// <remarks>
     ///     This is for storing metadata that was already read back from the log, such as when caching an event, where
     ///     the tracing context belongs to the original append and must survive. It is the opposite of
-    ///     <see cref="Write(IEventMetadata?, TransactionInfo?, string?, IReadOnlyList{string}?, IReadOnlyList{string}?)" />, which omits tracing because the client
+    ///     <see cref="Write(IEventMetadata?, TransactionInfo?, string?, IReadOnlyList{string}?, IReadOnlyList{string}?, EventCause?)" />, which omits tracing because the client
     ///     injects the live activity's context during an append.
     /// </remarks>
     public static byte[]? WriteAll(IEventMetadata? metadata)
@@ -332,8 +363,8 @@ public static class KurrentDBEventMetadataCodec
                 ? new TransactionInfo(id, size, partitionSize, partitionIndex)
                 : null;
         transaction?.EnsureValid(nameof(metadata));
-        if (metadata.Count == 0 && transaction is null && metadata.TraceId is null && metadata.SpanId is null && metadata.StreamTargets.Count == 0 &&
-            metadata.EventScopedStreamTargets.Count == 0)
+        if (metadata.Count == 0 && transaction is null && metadata.TraceId is null && metadata.SpanId is null && metadata.CorrelationId is null &&
+            metadata.CausationId is null && metadata.StreamTargets.Count == 0 && metadata.EventScopedStreamTargets.Count == 0)
         {
             return null;
         }
@@ -350,6 +381,7 @@ public static class KurrentDBEventMetadataCodec
             {
                 writer.WriteString(SpanIdName, spanId);
             }
+            WriteCause(writer, metadata.CorrelationId, metadata.CausationId);
             if (transaction is { } info)
             {
                 WriteTransaction(writer, info, metadata.TransactionCoordinatorId);
@@ -370,6 +402,18 @@ public static class KurrentDBEventMetadataCodec
                 continue;
             }
             writer.WriteString(name, value);
+        }
+    }
+
+    private static void WriteCause(Utf8JsonWriter writer, string? correlationId, string? causationId)
+    {
+        if (correlationId is not null)
+        {
+            writer.WriteString(CorrelationIdName, correlationId);
+        }
+        if (causationId is not null)
+        {
+            writer.WriteString(CausationIdName, causationId);
         }
     }
 

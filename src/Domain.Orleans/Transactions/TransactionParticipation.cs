@@ -1,4 +1,5 @@
 using Continuum.CSharpFunctionalExtensions;
+using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.Orleans.Transactions;
 
@@ -17,16 +18,18 @@ internal sealed class TransactionParticipation<TSession>
     private readonly Grain _grain;
     private readonly Func<TSession> _createSession;
     private readonly Func<TSession, IReadOnlyList<object>> _getEvents;
+    private readonly Func<TSession, IReadOnlyList<EventCause?>> _getCauses;
     private readonly Func<int> _getVersion;
     private readonly Func<Task> _refresh;
     private readonly Func<object, FormattedStreamTargets?> _getStreamTargets;
 
     public TransactionParticipation(Grain grain, Func<TSession> createSession, Func<TSession, IReadOnlyList<object>> getEvents,
-        Func<int> getVersion, Func<Task> refresh, Func<object, FormattedStreamTargets?> getStreamTargets)
+        Func<TSession, IReadOnlyList<EventCause?>> getCauses, Func<int> getVersion, Func<Task> refresh, Func<object, FormattedStreamTargets?> getStreamTargets)
     {
         _grain = grain;
         _createSession = createSession;
         _getEvents = getEvents;
+        _getCauses = getCauses;
         _getVersion = getVersion;
         _refresh = refresh;
         _getStreamTargets = getStreamTargets;
@@ -96,11 +99,13 @@ internal sealed class TransactionParticipation<TSession>
             prepared.Faulted = true;
             throw;
         }
+        var causes = _getCauses(prepared.Session).Skip(eventCount).ToArray();
         return Result.Success(new PreparedTransaction(
             _grain.GetGrainId(),
             newEvents,
             registration.CheckVersion ? prepared.Version : null,
-            targets));
+            targets,
+            causes.Any(static cause => cause is not null) ? causes : null));
     }
 
     // The owner of an event chooses its targets, so they are the same whether the grain saves the event itself or

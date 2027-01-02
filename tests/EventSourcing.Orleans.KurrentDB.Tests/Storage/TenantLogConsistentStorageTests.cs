@@ -1,3 +1,4 @@
+using Continuum.Events;
 using Continuum.EventSourcing.Orleans;
 using Continuum.Orleans.Events;
 using Continuum.Orleans.Tenancy;
@@ -51,6 +52,18 @@ public class TenantLogConsistentStorageTests
     }
 
     [Fact]
+    public async Task Causes_are_passed_to_the_tenant_storage()
+    {
+        var storage = new FakeStorage();
+        var sut = new TenantLogConsistentStorage(new FakeStorage(), (_, _) => Task.FromResult<ILogConsistentStorage>(storage), FailureLogger());
+        EventCause?[] causes = [new EventCause("process", "event")];
+
+        await sut.AppendAsync("snack", GrainFor("acme", "1"), new List<string> { "e" }, 0, Guid.NewGuid(), causes: causes);
+
+        Assert.Same(causes, storage.Causes);
+    }
+
+    [Fact]
     public async Task Failed_tenant_storage_creation_is_retried()
     {
         var attempts = 0;
@@ -72,6 +85,8 @@ public class TenantLogConsistentStorageTests
     {
         public int Calls { get; private set; }
 
+        public IReadOnlyList<EventCause?>? Causes { get; private set; }
+
         public Task<IReadOnlyList<TLogEntry>> ReadAsync<TLogEntry>(string grainTypeName, GrainId grainId, int fromVersion, int maxCount)
         {
             Calls++;
@@ -91,9 +106,10 @@ public class TenantLogConsistentStorageTests
         }
 
         public Task<int> AppendAsync<TLogEntry>(string grainTypeName, GrainId grainId, IList<TLogEntry> entries, int expectedVersion, Guid transactionId,
-            IReadOnlyList<FormattedStreamTargets?>? streamTargets = null)
+            IReadOnlyList<FormattedStreamTargets?>? streamTargets = null, IReadOnlyList<EventCause?>? causes = null)
         {
             Calls++;
+            Causes = causes;
             return Task.FromResult(expectedVersion + entries.Count);
         }
 

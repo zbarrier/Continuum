@@ -3,6 +3,7 @@ using Continuum.CSharpFunctionalExtensions.Orleans;
 using Continuum.Domain.Orleans;
 using Continuum.Orleans.Events;
 using Continuum.Streaming;
+using Continuum.Streaming.Orleans;
 
 using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
@@ -63,17 +64,21 @@ public sealed partial class OrderGrain
 
     /// <summary>Attaches to the subscription the runtime created for the order's reactions.</summary>
     public async Task OnSubscribed(IStreamSubscriptionHandleFactory handleFactory)
-        => await handleFactory.Create<IStreamedEvent<object>>().ResumeAsync((streamedEvent, _) => ReactAsync(streamedEvent.Event));
+        => await handleFactory.Create<IStreamedEvent<object>>().ResumeAsync((streamedEvent, _) => ReactAsync(streamedEvent));
 
     /// <summary>
     ///     Runs the reaction to an event delivered to the order. A reaction that throws has the event delivered again until
     ///     it succeeds, so it throws only for failures that may pass.
     /// </summary>
-    private Task ReactAsync(object @event) => @event switch
+    private async Task ReactAsync(IStreamedEvent<object> streamedEvent)
     {
-        OrderNumberIssued issued => ReactToOrderNumberIssuedAsync(issued),
-        _ => Task.CompletedTask
-    };
+        using var reaction = streamedEvent.BeginReaction();
+        await (streamedEvent.Event switch
+        {
+            OrderNumberIssued issued => ReactToOrderNumberIssuedAsync(issued),
+            _ => Task.CompletedTask
+        });
+    }
 }
 
 public enum OrderStatus

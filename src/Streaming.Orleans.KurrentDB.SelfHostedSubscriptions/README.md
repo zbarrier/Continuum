@@ -90,10 +90,14 @@ A handler that saves its position together with its own data can use the subscri
 
 The serializer and type mapper are resolved by `TypeMapperKey`, which defaults to the name of the connection being read. Set it to one key when every connection stores the same event types, so they share one set of registrations. The stream name parser is the one keyed by the connection, or `DefaultKurrentDBStreamNameParser`.
 
+## Correlation and causation IDs
+
+A handler that calls grains should link the events they produce to the event it is handling. When one call handles a whole batch, send each event's `ToCause()` with the command and have the grain pass it to `Apply(evt, cause)`. When a call is for one event, wrap it in `using (streamedEvent.BeginReaction())`. Without either, the grain's events begin a new, unrelated process. See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
+
 ## Event size
 
 - **Events must not exceed 1 MB**, data and metadata combined. This is KurrentDB's default maximum append size.
-- **Keep metadata under 16 KB.** Metadata is carried with every event, so use it for small values such as correlation and causation ids, tenant and user details and tracing headers, and keep the payload in the event data.
+- **Keep metadata under 16 KB.** Metadata is carried with every event, so use it for small values such as tenant and user details, and keep the payload in the event data.
 
 ## Monitor
 

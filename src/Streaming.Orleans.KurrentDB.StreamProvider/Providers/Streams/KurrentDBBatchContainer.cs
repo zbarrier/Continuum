@@ -217,7 +217,10 @@ public class KurrentDBBatchContainer : IBatchContainer, IKurrentDBCommitPosition
     /// <remarks>
     ///     Only tracing is restored, rebuilt as a W3C traceparent from the ids the event carried. The rest of the
     ///     producer's request context is ambient call-chain state that belonged to the grain call that produced the
-    ///     event, not information about the event, so replaying it onto an unrelated consumer call would be wrong.
+    ///     event, not information about the event, so replaying it onto an unrelated consumer call would be wrong. The
+    ///     event's correlation and causation IDs are not restored either, because one delivery can hold events from
+    ///     several processes; the consumer calls <see cref="StreamedEventReactionExtensions.BeginReaction" /> for each
+    ///     event it reacts to.
     /// </remarks>
     public bool ImportRequestContext()
     {

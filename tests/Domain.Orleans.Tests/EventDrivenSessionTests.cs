@@ -1,3 +1,6 @@
+using Continuum.Events;
+using Continuum.Orleans.Events;
+
 namespace Continuum.Domain.Orleans.Tests;
 
 public class EventDrivenSessionTests
@@ -33,5 +36,22 @@ public class EventDrivenSessionTests
         Assert.Equal(2, previous.Count);
         Assert.Equal(0, current.Count);
         Assert.Equal(2, session.UncommittedEvents.Count);
+    }
+
+    [Fact]
+    public void Apply_RecordsTheGivenCauseOrTheCurrentOne()
+    {
+        var current = new EventCause("command", "command-event");
+        var own = new EventCause("process", "event");
+        using var session = Create();
+        session.Apply(new CounterIncremented(1));
+        using (EventCauseContext.Begin(current))
+        {
+            session.Apply(new CounterIncremented(2));
+            session.Apply(new CounterIncremented(3), own);
+            session.Evolve(new CounterIncremented(4));
+        }
+        Assert.Equal([null, current, own, current], session.Causes);
+        Assert.Equal(10, session.State.Count);
     }
 }

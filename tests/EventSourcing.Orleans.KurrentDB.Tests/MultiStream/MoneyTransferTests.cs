@@ -1,5 +1,7 @@
 ﻿using Continuum.EventSourcing.Orleans.KurrentDB.Tests.Cluster;
 using Continuum.EventSourcing.Orleans.KurrentDB.Tests.MultiStream.Banking;
+using Continuum.Events;
+using Continuum.Orleans.Events;
 using Continuum.Orleans.KurrentDB;
 
 using KurrentDB.Client;
@@ -203,6 +205,41 @@ public class MoneyTransferTests(ClusterFixture fixture)
             ("Debited", checkingId), ("Credited", utilitiesId),
             ("Debited", checkingId), ("Credited", rentId)
         ], moved.Select(e => (e.EventType.Contains("Debited", StringComparison.Ordinal) ? "Debited" : "Credited", e.AccountId)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Should_Record_The_Same_Cause_On_The_Events_Of_Every_Account(bool reaction)
+    {
+        var (checking, checkingId) = await OpenAccountAsync(100m);
+        var (_, rentId) = await OpenAccountAsync(0m);
+        var cause = new EventCause(Guid.NewGuid().ToString(), "event");
+
+        using (reaction ? EventCauseContext.Begin(cause) : null)
+        {
+            Assert.True((await checking.TransferAsync(new TransferMoneyCommand(rentId, 30m))).IsSuccess);
+        }
+
+        var client = SiloServices.GetRequiredKeyedService<KurrentDBClient>("journaledGrainLog");
+        var metadata = new List<EventMetadata>();
+        foreach (var accountId in new[] { checkingId, rentId })
+        {
+            var moved = await client.ReadAllAsync(Direction.Backwards, Position.End, maxCount: 500, cancellationToken: TestContext.Current.CancellationToken)
+                .FirstAsync(e => e.Event.EventStreamId.Contains(accountId.ToString(), StringComparison.Ordinal), TestContext.Current.CancellationToken);
+            Assert.Contains("Money", moved.Event.EventType);
+            metadata.Add(KurrentDBEventMetadataCodec.Read(moved.Event.Metadata.Span));
+        }
+        if (reaction)
+        {
+            Assert.All(metadata, m => Assert.Equal((cause.CorrelationId, cause.CausationId), (m.CorrelationId, m.CausationId)));
+        }
+        else
+        {
+            Assert.False(string.IsNullOrEmpty(metadata[0].CorrelationId));
+            Assert.Equal(metadata[0].CorrelationId, metadata[1].CorrelationId);
+            Assert.All(metadata, m => Assert.Null(m.CausationId));
+        }
     }
 
     [Fact]

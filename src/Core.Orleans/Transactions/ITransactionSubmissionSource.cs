@@ -1,10 +1,11 @@
+using Continuum.Events;
 using Continuum.Orleans.Events;
 
 namespace Continuum.Orleans.Transactions;
 
 /// <summary>
-///     Implemented by a journaled grain that coordinates multi-stream transactions. The log view adaptor asks it for
-///     the transaction while the grain submits its own events.
+///     Implemented by a journaled grain that saves its events through stream transactions. The log view adaptor asks it
+///     for the multi-stream transaction, if any, and for each event's cause while the grain submits its own events.
 /// </summary>
 /// <remarks>
 ///     Only the grain's own events are applied to its state. The participants' events travel alongside them and are
@@ -17,6 +18,13 @@ public interface ITransactionSubmissionSource
 	///     the grain synchronously submits the transaction's events.
 	/// </summary>
 	TransactionSubmission? PendingTransaction { get; }
+
+	/// <summary>
+	///     Takes the cause recorded for the next event being submitted. Called once per event, in order, while the grain
+	///     synchronously submits a stream transaction's events.
+	/// </summary>
+	/// <returns>The cause, or <see langword="null"/> when none was recorded or the events are not from a stream transaction.</returns>
+	EventCause? TakeNextEventCause();
 }
 
 /// <summary>A transaction a coordinator is submitting with its own events.</summary>
@@ -60,4 +68,8 @@ public sealed record TransactionParticipantLog(GrainId GrainId, int? ExpectedVer
 ///     The participant event's validated stream targets, chosen by the participant, or <see langword="null"/> for none.
 ///     Always <see langword="null"/> for a coordinator event, whose targets the coordinator chooses when it is appended.
 /// </param>
-public sealed record TransactionRecord(int? Participant, object? Event, FormattedStreamTargets? StreamTargets = null);
+/// <param name="Cause">
+///     The participant event's cause, or <see langword="null"/> for none. Always <see langword="null"/> for a coordinator
+///     event, whose cause comes from <see cref="ITransactionSubmissionSource.TakeNextEventCause"/>.
+/// </param>
+public sealed record TransactionRecord(int? Participant, object? Event, FormattedStreamTargets? StreamTargets = null, EventCause? Cause = null);

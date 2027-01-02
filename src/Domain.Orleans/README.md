@@ -99,6 +99,23 @@ If another write changes one of the streams first, nothing is saved and the comm
 
 Participants are told about a commit with a one-way call. If that call is lost, the participant catches up when its timer fires, up to about 35 seconds later with the default timeout. To shorten that, set up a commit notification in your app: publish `transaction.TransactionId` to the participants on a stream after the command succeeds, and have each participant's stream handler call its own `CommitAsync(transactionId)`.
 
+### Causes
+
+Events record the cause of the command that produced them. When one command reacts to several events, pass each event's own cause to `Apply`, and they are still saved in one append:
+
+```csharp
+public Task<Result<IStreamTransactionResponse>> IssueAsync(IssueNumber[] requests)
+    => Result.Success()
+        .BindWithStreamTransaction(this, transaction =>
+        {
+            foreach (var request in requests)
+            {
+                transaction.Apply(new NumberIssued(request.OrderId), request.Cause);
+            }
+        });
+```
+
+A participant's events use the coordinator's current cause, not one passed to `Apply`. To give them another, wrap the `PrepareAsync` call in `EventCauseContext.Begin(cause)`. See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
 
 ## Read models from the grain's own events
 

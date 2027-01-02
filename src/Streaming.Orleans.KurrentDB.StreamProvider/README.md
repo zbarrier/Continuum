@@ -261,10 +261,14 @@ builder.UseOrleansClient(client => client.AddKurrentDBStreams("Chat", options =>
 
 The client writes to KurrentDB directly, so it needs the connection, serializer and type mapper. Events it subscribes to are delivered by the silos, so it does not need a `KurrentDBPersistentSubscriptionsClient`. Catch-up stream providers can only be registered on silos.
 
+## Correlation and causation IDs
+
+A handler that produces events in reaction to a delivered event should start with `using var reaction = streamedEvent.BeginReaction();`, so they are recorded as part of the same business process. Without it, they begin a new, unrelated one. Events a grain publishes to a stream record the grain call's cause; events published from a cluster client have none unless the client calls `EventCauseContext.Begin`. See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
+
 ## Event size
 
 - **Events must not exceed 1 MB**, data and metadata combined. This is KurrentDB's default maximum append size.
-- **Keep metadata under 16 KB.** Metadata is carried with every event and copied on every delivery, so use it for small values such as correlation and causation ids, tenant and user details and tracing headers, and keep the payload in the event data.
+- **Keep metadata under 16 KB.** Metadata is carried with every event and copied on every delivery, so use it for small values such as tenant and user details, and keep the payload in the event data.
 
 Events are cached in 2 MB blocks, which leaves room for a 1 MB event and the extra space the cache needs to store it. A catch-up subscription halts on an event or transaction that does not fit in a block, without moving the checkpoint past it (see [Transactions](#transactions)). A persistent subscription logs an event that does not fit as an error and skips it, since it has already acknowledged it.
 

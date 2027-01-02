@@ -3,6 +3,7 @@ using System.Net;
 using Continuum.CSharpFunctionalExtensions;
 using Continuum.Orleans.Tenancy;
 using Continuum.Streaming;
+using Continuum.Streaming.Orleans;
 
 using GetRDone.Email;
 using GetRDone.Orders.Abstractions;
@@ -51,13 +52,17 @@ public sealed partial class DescriptionOfWorkApprovalNotifierGrain : Grain, IDes
 
     /// <summary>Attaches to the subscription the runtime created for the order's notifications.</summary>
     public async Task OnSubscribed(IStreamSubscriptionHandleFactory handleFactory)
-        => await handleFactory.Create<IStreamedEvent<object>>().ResumeAsync((streamedEvent, _) => ReactAsync(streamedEvent.Event));
+        => await handleFactory.Create<IStreamedEvent<object>>().ResumeAsync((streamedEvent, _) => ReactAsync(streamedEvent));
 
-    private Task ReactAsync(object @event) => @event switch
+    private async Task ReactAsync(IStreamedEvent<object> streamedEvent)
     {
-        DescriptionOfWorkSubmitted submitted => ReactToDescriptionOfWorkSubmittedAsync(submitted),
-        _ => Task.CompletedTask
-    };
+        using var reaction = streamedEvent.BeginReaction();
+        await (streamedEvent.Event switch
+        {
+            DescriptionOfWorkSubmitted submitted => ReactToDescriptionOfWorkSubmittedAsync(submitted),
+            _ => Task.CompletedTask
+        });
+    }
 
     /// <exception cref="DescriptionOfWorkSubmittedNoticeNotRecordedException">The notice was not recorded for a reason that may pass.</exception>
     private async Task ReactToDescriptionOfWorkSubmittedAsync(DescriptionOfWorkSubmitted submitted)

@@ -1,5 +1,7 @@
 using Continuum.CSharpFunctionalExtensions;
 using Continuum.Errors;
+using Continuum.Events;
+using Continuum.Orleans.Events;
 
 using Orleans.EventSourcing;
 using Orleans.Providers;
@@ -11,6 +13,9 @@ public sealed record IncrementCounter([property: Id(0)] int By);
 
 [GenerateSerializer]
 public sealed record IncrementWithoutVersionCheck([property: Id(0)] int By);
+
+[GenerateSerializer]
+public sealed record IncrementForCause([property: Id(0)] int By, [property: Id(1)] EventCause Cause);
 
 [GenerateSerializer]
 public sealed record ResetCounter;
@@ -34,6 +39,12 @@ public sealed class ParticipantCounterGrain : EventDrivenGrain<CounterState, Cou
         OnTransaction<IncrementCounter>(IncrementCore);
         OnTransaction<IncrementWithoutVersionCheck>((command, transaction) => IncrementCore(new IncrementCounter(command.By), transaction),
             checkVersion: false);
+        OnTransaction<IncrementForCause>((command, transaction) =>
+        {
+            transaction.Apply(new CounterIncremented(command.By), command.Cause);
+            transaction.Apply(new CounterIncremented(command.By));
+            return Task.FromResult(Result.Success());
+        });
     }
 
     // Supports coordinated transactions: the logic lives in a core method shared with the transaction handler.
@@ -87,6 +98,22 @@ public class TransactionParticipantTests(GrainClusterFixture fixture) : IClassFi
         Assert.Equal(1, result.Value.ExpectedVersion);
         Assert.Equal(1, await grain.GetCount());
         Assert.Equal(1, await grain.GetVersion());
+    }
+
+    [Fact]
+    public async Task PrepareAsync_ReturnsTheCauseOfEachOfThatCallsEvents()
+    {
+        var grain = NewGrain();
+        var transactionId = Guid.NewGuid();
+        var coordinator = new EventCause("command", "command-event");
+        var own = new EventCause("process", "event");
+
+        var withoutCause = await grain.PrepareAsync(transactionId, new IncrementCounter(1), TimeSpan.FromSeconds(10));
+        using var scope = EventCauseContext.Begin(coordinator);
+        var withCauses = await grain.PrepareAsync(transactionId, new IncrementForCause(1, own), TimeSpan.FromSeconds(10));
+
+        Assert.Null(withoutCause.Value.Causes);
+        Assert.Equal([own, coordinator], withCauses.Value.Causes);
     }
 
     [Fact]
