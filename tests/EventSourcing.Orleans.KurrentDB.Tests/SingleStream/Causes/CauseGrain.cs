@@ -3,6 +3,7 @@ using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.TypeMapping;
 
+using Orleans.Concurrency;
 using Orleans.Providers;
 
 namespace Continuum.EventSourcing.Orleans.KurrentDB.Tests.SingleStream.Causes;
@@ -22,6 +23,10 @@ public interface ICauseGrain : IEventDrivenGrain
 
     /// <summary>Saves a value from a timer instead of from this call.</summary>
     Task RaiseFromTimerAsync(int value);
+
+    /// <summary>Gets the cause this query runs with.</summary>
+    [ReadOnly]
+    Task<EventCause?> GetCurrentCauseAsync();
 }
 
 [GrainType(GrainTypeName)]
@@ -78,6 +83,8 @@ public sealed class CauseGrain(IServiceProvider serviceProvider)
         this.RegisterGrainTimer(_ => RaiseAsync(value), new GrainTimerCreationOptions(TimeSpan.Zero, Timeout.InfiniteTimeSpan));
         return Task.CompletedTask;
     }
+
+    public Task<EventCause?> GetCurrentCauseAsync() => Task.FromResult(EventCauseContext.Current);
 }
 
 [GenerateSerializer]

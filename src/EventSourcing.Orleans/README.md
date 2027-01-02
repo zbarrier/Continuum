@@ -54,6 +54,7 @@ Things to know:
 
 - Nothing fails when a handler leaves out `BeginReaction` or `ToCause`. Its events silently begin a new process, so check for it in code review and tests.
 - An event with no correlation ID, such as one written by another application, begins the process itself: reactions to it use its event ID as the correlation ID.
+- `[ReadOnly]` methods don't begin a process, since queries produce no events, but they pass on the one they were called in. If a `[ReadOnly]` method called without a cause calls several commands on other grains, each begins its own process; use `EventCauseContext.Begin` to have them share one.
 - Events raised with `RaiseEvent` outside a grain call, such as during activation, may have no cause. Timers count as grain calls, and each tick begins its own process.
 - Only Continuum's log-consistency providers record causes. Orleans' own ignore them.
 - These IDs are not trace IDs. A trace covers one operation and may not be sampled; a process can run for days and all its events are recorded.

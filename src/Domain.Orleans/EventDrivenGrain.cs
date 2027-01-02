@@ -203,7 +203,7 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
     /// <returns>The transaction.</returns>
     protected internal ICoordinatingStreamTransaction<TState, TEventBase> BeginStreamTransaction(TimeSpan? timeout = null)
     {
-        // A grain call already has a process; this is for work outside one. This method must not become
+        // A command already has a process; this is for work outside one. This method must not become
         // async, or the process would not reach the caller.
         EventCauseContext.EnsureStarted();
         return new CoordinatingStreamTransaction<TState, TEventBase>(this, CreateParticipantTransaction(), _coordination, timeout);

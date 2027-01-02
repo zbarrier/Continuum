@@ -38,7 +38,7 @@ Targets must belong to the same tenant as the grain that appends the event. Thei
 
 ## Event causes
 
-`EventCauseContext` (namespace `Continuum.Orleans.Events`) holds the correlation and causation IDs recorded on the events of the current call and the grains it calls. Grain calls begin a process by themselves. Call `Begin` to have several calls share one:
+`EventCauseContext` (namespace `Continuum.Orleans.Events`) holds the correlation and causation IDs recorded on the events of the current call and the grains it calls. Grain calls begin a process by themselves, except `[ReadOnly]` ones. Call `Begin` to have several calls share one:
 
 ```csharp
 using (EventCauseContext.Begin(EventCause.NewProcess()))

@@ -154,6 +154,18 @@ public class EventCauseTests(ClusterFixture fixture)
     }
 
     [Fact]
+    public async Task Should_Not_Begin_A_Process_For_A_Read_Only_Call_But_Pass_On_The_Callers()
+    {
+        var cause = new EventCause("process", "event");
+
+        Assert.Null(await Grain.GetCurrentCauseAsync());
+        using (EventCauseContext.Begin(cause))
+        {
+            Assert.Equal(cause, await Grain.GetCurrentCauseAsync());
+        }
+    }
+
+    [Fact]
     public async Task Should_Reject_Causes_That_Do_Not_Match_The_Entries()
     {
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => SiloServices.GetRequiredService<ILogConsistentStorage>().AppendAsync(
