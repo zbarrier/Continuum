@@ -90,6 +90,22 @@ public sealed class EventItem
     public string? SpanId { get; set; }
 
     /// <summary>
+    ///     The ID of the business process the event belongs to (events only), or <see langword="null"/> when it was
+    ///     produced outside any process.
+    /// </summary>
+    [JsonPropertyName("correlationId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CorrelationId { get; set; }
+
+    /// <summary>
+    ///     The ID of the event this one is a reaction to (events only), or <see langword="null"/> when it is not a
+    ///     reaction.
+    /// </summary>
+    [JsonPropertyName("causationId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CausationId { get; set; }
+
+    /// <summary>
     ///     Additional grain identifiers whose streams should receive the event's whole append (events only), or
     ///     <see langword="null"/> for none.
     /// </summary>

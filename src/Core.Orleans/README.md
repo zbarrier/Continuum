@@ -36,6 +36,20 @@ A stream target is an additional grain whose stream receives an event, such as a
 
 Targets must belong to the same tenant as the grain that appends the event. Their number isn't limited, but each one is stored in the event's metadata and adds a delivery, so the cost grows with every target.
 
+## Event causes
+
+`EventCauseContext` (namespace `Continuum.Orleans.Events`) holds the correlation and causation IDs recorded on the events of the current call and the grains it calls. Grain calls begin a process by themselves, except `[ReadOnly]` ones. Call `Begin` to have several calls share one:
+
+```csharp
+using (EventCauseContext.Begin(EventCause.NewProcess()))
+{
+    await order.SubmitAsync();
+    await invoice.CreateAsync();
+}
+```
+
+See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
+
 ## Grain storage serializer
 
 `TypeMappedJsonGrainStorageSerializer` stores JSON and names types with a [type mapper](https://github.com/zbarrier/Continuum/blob/main/src/Core/README.md#type-mapping) instead of their .NET type name. Register it under the same key as the storage provider that uses it (namespace `Continuum.Hosting.Orleans`):

@@ -1,4 +1,5 @@
-﻿using Continuum.Orleans.Events;
+﻿using Continuum.Events;
+using Continuum.Orleans.Events;
 
 namespace Continuum.EventSourcing.Orleans;
 
@@ -75,11 +76,15 @@ public interface ILogConsistentStorage
     ///     order of <paramref name="entries"/> (<see langword="null"/> for an entry with none), or
     ///     <see langword="null"/> when no entry has any. Already validated by the producer.
     /// </param>
+    /// <param name="causes">
+    ///     Why each entry was produced, one per entry in the order of <paramref name="entries"/> (<see langword="null"/>
+    ///     for an entry without a cause), or <see langword="null"/> when no entry has one.
+    /// </param>
     /// <typeparam name="TLogEntry">The log entry type.</typeparam>
     /// <returns>The event count after the append.</returns>
     /// <exception cref="global::Orleans.Storage.InconsistentStateException">The log does not have <paramref name="expectedVersion"/> events.</exception>
     Task<int> AppendAsync<TLogEntry>(string grainTypeName, GrainId grainId, IList<TLogEntry> entries, int expectedVersion, Guid transactionId,
-        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null);
+        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null, IReadOnlyList<EventCause?>? causes = null);
 
     /// <summary>
     ///     Gets the transaction ID stored on the entry that produced a version.

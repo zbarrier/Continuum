@@ -1,3 +1,4 @@
+using Continuum.Events;
 using Continuum.Orleans.Events;
 
 namespace Continuum.Orleans.Transactions;
@@ -11,9 +12,14 @@ namespace Continuum.Orleans.Transactions;
 ///     <paramref name="Events"/>; an entry is <see langword="null"/> for an event without targets. The list itself is
 ///     <see langword="null"/> when no event has any.
 /// </param>
+/// <param name="Causes">
+///     Each event's cause, in the same order as <paramref name="Events"/>; an entry is <see langword="null"/> for an
+///     event without one. The list itself is <see langword="null"/> when no event has any.
+/// </param>
 [GenerateSerializer, Immutable, Alias("Continuum.PreparedTransaction.V1")]
 public sealed record PreparedTransaction(
 	[property: Id(0)] GrainId GrainId,
 	[property: Id(1)] IReadOnlyList<object> Events,
 	[property: Id(2)] int? ExpectedVersion,
-	[property: Id(3)] IReadOnlyList<FormattedStreamTargets?>? StreamTargets = null);
+	[property: Id(3)] IReadOnlyList<FormattedStreamTargets?>? StreamTargets = null,
+	[property: Id(4)] IReadOnlyList<EventCause?>? Causes = null);

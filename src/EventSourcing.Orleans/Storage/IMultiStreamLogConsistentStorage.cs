@@ -1,3 +1,4 @@
+using Continuum.Events;
 using Continuum.Orleans.Events;
 
 namespace Continuum.EventSourcing.Orleans;
@@ -51,5 +52,6 @@ public sealed record LogStream(string GrainTypeName, GrainId GrainId, int? Expec
 ///     Additional grain identifiers whose streams should receive the entry, by scope, or <see langword="null"/> for
 ///     none. Already validated by the producer.
 /// </param>
+/// <param name="Cause">Why the entry was produced, or <see langword="null"/> for none.</param>
 /// <typeparam name="TLogEntry">The log entry type.</typeparam>
-public sealed record LogRecord<TLogEntry>(int StreamIndex, TLogEntry Entry, FormattedStreamTargets? StreamTargets = null);
+public sealed record LogRecord<TLogEntry>(int StreamIndex, TLogEntry Entry, FormattedStreamTargets? StreamTargets = null, EventCause? Cause = null);

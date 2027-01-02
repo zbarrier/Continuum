@@ -1,6 +1,7 @@
 using Continuum.CSharpFunctionalExtensions;
 using Continuum.Domain;
 using Continuum.Domain.Orleans;
+using Continuum.Events;
 using Continuum.Orleans.Tenancy;
 using Continuum.TypeMapping;
 
@@ -21,8 +22,18 @@ public interface IOrderNumberGeneratorGrain : IEventDrivenGrain
     ///     issued earlier. Asking again for the same orders issues nothing, so the automation can safely retry. Only the
     ///     Order Number Issuer automation may issue numbers.
     /// </summary>
-    Task<Result<IssueOrderNumbersResponse>> IssueOrderNumbersAsync(string[] orderIds);
+    Task<Result<IssueOrderNumbersResponse>> IssueOrderNumbersAsync(IssueOrderNumber[] orders);
 }
+
+/// <summary>
+///     Asks for the number of one order. One call asks for many orders' numbers, each submitted in a business process of
+///     its own, so each order brings its own cause.
+/// </summary>
+/// <param name="OrderId">The order, as a tenant-qualified order ID.</param>
+/// <param name="Cause">The <c>OrderSubmitted</c> event the number is issued in reaction to.</param>
+[Alias("Orders.IssueOrderNumber.V1"), GenerateSerializer, Immutable]
+public sealed record IssueOrderNumber(string OrderId, EventCause Cause);
+
 
 /// <param name="orderNumbers">The number of each order asked for, by order ID.</param>
 [Alias("Orders.IssueOrderNumbersResponse.V1"), GenerateSerializer, Immutable]

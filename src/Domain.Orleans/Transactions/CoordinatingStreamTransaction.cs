@@ -1,4 +1,5 @@
 using Continuum.CSharpFunctionalExtensions;
+using Continuum.Events;
 using Continuum.Orleans.Transactions;
 
 namespace Continuum.Domain.Orleans;
@@ -7,9 +8,9 @@ internal sealed class CoordinatingStreamTransaction<TState, TEventBase> : ICoord
     where TState : EventDrivenState<TState, TEventBase>, new()
     where TEventBase : class
 {
-    private readonly IStreamTransaction<TState, TEventBase> _local;
+    private readonly EventDrivenSession<TState, TEventBase> _local;
 
-    public CoordinatingStreamTransaction(object owner, IStreamTransaction<TState, TEventBase> local, TransactionCoordination coordination, TimeSpan? timeout)
+    public CoordinatingStreamTransaction(object owner, EventDrivenSession<TState, TEventBase> local, TransactionCoordination coordination, TimeSpan? timeout)
     {
         Owner = owner;
         _local = local;
@@ -26,7 +27,11 @@ internal sealed class CoordinatingStreamTransaction<TState, TEventBase> : ICoord
 
     public IReadOnlyList<TEventBase> UncommittedEvents => _local.UncommittedEvents;
 
+    public IReadOnlyList<EventCause?> Causes => _local.Causes;
+
     public void Apply<TEvent>(TEvent evt) where TEvent : TEventBase => _local.Apply(evt);
+
+    public void Apply<TEvent>(TEvent evt, EventCause cause) where TEvent : TEventBase => _local.Apply(evt, cause);
 
     public (TState PreviousState, TState CurrentState) Evolve<TEvent>(TEvent evt) where TEvent : TEventBase => _local.Evolve(evt);
 
@@ -50,9 +55,9 @@ internal sealed class CoordinatingStateMachineStreamTransaction<TState, TEventBa
     where TStatus : notnull
     where TCommand : notnull
 {
-    private readonly IStateMachineStreamTransaction<TState, TEventBase, TStatus, TCommand> _local;
+    private readonly EventDrivenStateMachineSession<TState, TEventBase, TStatus, TCommand> _local;
 
-    public CoordinatingStateMachineStreamTransaction(object owner, IStateMachineStreamTransaction<TState, TEventBase, TStatus, TCommand> local,
+    public CoordinatingStateMachineStreamTransaction(object owner, EventDrivenStateMachineSession<TState, TEventBase, TStatus, TCommand> local,
         TransactionCoordination coordination, TimeSpan? timeout)
     {
         Owner = owner;
@@ -70,7 +75,11 @@ internal sealed class CoordinatingStateMachineStreamTransaction<TState, TEventBa
 
     public IReadOnlyList<TEventBase> UncommittedEvents => _local.UncommittedEvents;
 
+    public IReadOnlyList<EventCause?> Causes => _local.Causes;
+
     public void Apply<TEvent>(TEvent evt) where TEvent : TEventBase => _local.Apply(evt);
+
+    public void Apply<TEvent>(TEvent evt, EventCause cause) where TEvent : TEventBase => _local.Apply(evt, cause);
 
     public (TState PreviousState, TState CurrentState) Evolve<TEvent>(TEvent evt) where TEvent : TEventBase => _local.Evolve(evt);
 

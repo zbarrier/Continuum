@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
+using Continuum.Events;
 using Continuum.EventSourcing.Orleans.CosmosDB.Tests.Snacks;
+using Continuum.Orleans.Events;
 
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.DependencyInjection;
@@ -130,6 +132,32 @@ public sealed class TelemetryTests(ClusterFixture fixture) : IDisposable
     }
 
     [Fact]
+    public async Task Should_Store_Each_Events_Cause()
+    {
+        var grainId = NewGrainId();
+
+        await Storage.AppendAsync(_grainTypeName, grainId, CreateEvents(3), 0, Guid.NewGuid(),
+            causes: [new EventCause("process-1", "event-1"), null, new EventCause("process-2")]);
+
+        Assert.Equal([("process-1", "event-1"), (null, null), ("process-2", null)],
+            (await ReadStoredEventsAsync(grainId)).Select(e => (e.correlationId, e.causationId)));
+    }
+
+    [Fact]
+    public async Task Should_Store_The_Cause_Of_A_Grains_Command()
+    {
+        var grain = fixture.Cluster.GrainFactory.GetGrain<ISnackGrain>(Guid.NewGuid().ToString());
+
+        using (EventCauseContext.Begin(new EventCause("process", "event")))
+        {
+            Assert.True((await grain.InitializeAsync(new SnackInitializeCommand("Chips"))).IsSuccess);
+        }
+
+        var stored = Assert.Single(await ReadStoredEventsAsync(grain.GetGrainId()));
+        Assert.Equal(("process", "event"), (stored.correlationId, stored.causationId));
+    }
+
+    [Fact]
     public async Task Should_Store_The_Callers_Span_When_The_Append_Has_None()
     {
         _telemetry.Dispose();
@@ -162,7 +190,7 @@ public sealed class TelemetryTests(ClusterFixture fixture) : IDisposable
     {
         var client = SiloServices.GetRequiredKeyedService<CosmosClient>(TestSiloConfigurations.ConnectionName);
         var container = client.GetContainer(ClusterFixture.DatabaseName, ClusterFixture.ContainerName);
-        var query = new QueryDefinition("SELECT c.subSeq, c.txId, c.txSize, c.traceId, c.spanId FROM c WHERE c.streamName = @streamName AND c.type = 'evt' ORDER BY c.ver ASC")
+        var query = new QueryDefinition("SELECT c.subSeq, c.txId, c.txSize, c.traceId, c.spanId, c.correlationId, c.causationId FROM c WHERE c.streamName = @streamName AND c.type = 'evt' ORDER BY c.ver ASC")
             .WithParameter("@streamName", $"{fixture.Cluster.Options.ServiceId}/{grainId}");
         var events = new List<StoredEvent>();
         using var iterator = container.GetItemQueryIterator<StoredEvent>(query);
@@ -174,7 +202,7 @@ public sealed class TelemetryTests(ClusterFixture fixture) : IDisposable
     }
 
     // Lower-case property names match the stored JSON so the SDK's default serializer can read the projection.
-    private sealed record StoredEvent(int subSeq, Guid txId, int txSize, string? traceId, string? spanId);
+    private sealed record StoredEvent(int subSeq, Guid txId, int txSize, string? traceId, string? spanId, string? correlationId, string? causationId);
     // Creates a provider instance sharing the silo's client, serializer and type mapper but with its own threshold and logger.
     private async Task<CosmosDBLogConsistentStorage> StartStorageAsync(double requestChargeWarningThreshold, ILogger<CosmosDBLogConsistentStorage> logger)
     {

@@ -11,9 +11,10 @@ namespace Continuum.Events;
 ///     </para>
 ///     <para>
 ///         Transports reserve names beginning with <see cref="ReservedPrefix" /> for their own use. KurrentDB, for
-///         example, writes "$traceId" and "$spanId" into the same metadata document the producer writes to. Reserved
-///         names are lifted onto the dedicated properties below when read, and dropped when written, so a producer
-///         cannot collide with them.
+///         example, writes "$traceId" and "$spanId" into the same metadata document the producer writes to, and its
+///         projections read "$correlationId" and "$causationId" from it. Reserved names are lifted onto the dedicated
+///         properties below when read, and dropped when written as ordinary entries, so a producer cannot collide
+///         with them.
 ///     </para>
 /// </remarks>
 public interface IEventMetadata : IReadOnlyDictionary<string, string>
@@ -44,6 +45,24 @@ public interface IEventMetadata : IReadOnlyDictionary<string, string>
     /// <para><see langword="null" /> when the event was produced without an active trace.</para>
     /// </summary>
     string? SpanId { get; }
+
+    /// <summary>
+    ///     The identifier of the business process the event belongs to, shared by every event in it.
+    /// <para>
+    ///     A process begins with a command and continues through every reaction that follows from it. See
+    ///     <see cref="EventCause" />.
+    /// </para>
+    /// <para>For KurrentDB, this is the "$correlationId" entry in the event metadata.</para>
+    /// <para><see langword="null" /> when the event was produced outside any process, or by a foreign producer.</para>
+    /// </summary>
+    string? CorrelationId { get; }
+
+    /// <summary>
+    ///     The identifier of the event this event is a reaction to.
+    /// <para>For KurrentDB, this is the "$causationId" entry in the event metadata.</para>
+    /// <para><see langword="null" /> when the event is not a reaction, such as one produced by a user's command.</para>
+    /// </summary>
+    string? CausationId { get; }
 
     /// <summary>
     ///     Identifies the transaction the event was appended in.

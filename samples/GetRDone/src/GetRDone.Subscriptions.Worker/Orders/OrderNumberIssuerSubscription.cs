@@ -3,6 +3,7 @@ using Continuum.Streaming.Orleans.KurrentDB.SelfHostedSubscriptions;
 using Continuum.Streaming.Orleans.KurrentDB.SelfHostedSubscriptions.Configuration;
 
 using GetRDone.Orders.Abstractions.OrderAggregate;
+using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
 using GetRDone.Orders.Automations.IssueOrderNumbers;
 
 using KurrentDB.Client;
@@ -19,7 +20,11 @@ public sealed class OrderNumberIssuerSubscription(IServiceProvider serviceProvid
     public override IEventFilter? Filter => StreamFilter.Prefix("order-");
 
     protected override Task OnNextBatchAsync(List<IStreamedEvent<object>> streamEvents)
-        => issuer.IssueAsync(streamEvents.Select(streamEvent => streamEvent.Event).OfType<OrderSubmitted>());
+        => issuer.IssueAsync(
+            from streamEvent in streamEvents
+            let submitted = streamEvent.Event as OrderSubmitted
+            where submitted is not null
+            select new IssueOrderNumber(submitted.OrderId, streamEvent.ToCause()));
 
     protected override bool IsTransient(Exception exception)
         => exception is OrderNumbersPendingException || base.IsTransient(exception);

@@ -2,7 +2,6 @@ using Continuum.CSharpFunctionalExtensions;
 using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions;
-using GetRDone.Orders.Abstractions.OrderAggregate;
 using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
 using GetRDone.SharedKernel;
 
@@ -22,14 +21,13 @@ namespace GetRDone.Orders.Automations.IssueOrderNumbers;
 /// </remarks>
 public sealed partial class OrderNumberIssuer(IGrainFactory grainFactory, ILogger<OrderNumberIssuer> logger)
 {
-    /// <summary>Issues numbers to the <paramref name="submittedOrders"/>.</summary>
+    /// <summary>Issues numbers to the <paramref name="submittedOrders"/>, each with the submission that caused it.</summary>
     /// <exception cref="OrderNumbersPendingException">Some tenants' numbers were not issued and are worth retrying.</exception>
-    public async Task IssueAsync(IEnumerable<OrderSubmitted> submittedOrders)
+    public async Task IssueAsync(IEnumerable<IssueOrderNumber> submittedOrders)
     {
         var tenants = submittedOrders
-            .Select(submitted => submitted.OrderId)
-            .Distinct(StringComparer.Ordinal)
-            .GroupBy(TenantOf, StringComparer.Ordinal);
+            .DistinctBy(order => order.OrderId, StringComparer.Ordinal)
+            .GroupBy(order => TenantOf(order.OrderId), StringComparer.Ordinal);
         var issued = await Task.WhenAll(tenants.Select(tenant => IssueTenantAsync(tenant.Key, [.. tenant])));
 
         var pending = issued.Count(isIssued => !isIssued);
@@ -41,13 +39,13 @@ public sealed partial class OrderNumberIssuer(IGrainFactory grainFactory, ILogge
 
     /// <summary>Issues the numbers of one tenant's orders.</summary>
     /// <returns><see langword="false"/> when the call is worth retrying.</returns>
-    private async Task<bool> IssueTenantAsync(string tenantId, string[] orderIds)
+    private async Task<bool> IssueTenantAsync(string tenantId, IssueOrderNumber[] orders)
     {
         AutomationUser.OrderNumberAssigner.SignIn(tenantId);
         Error error;
         try
         {
-            var result = await grainFactory.GetOrderNumberGeneratorGrain(tenantId).IssueOrderNumbersAsync(orderIds);
+            var result = await grainFactory.GetOrderNumberGeneratorGrain(tenantId).IssueOrderNumbersAsync(orders);
             if (result.IsSuccess)
             {
                 return true;
@@ -56,27 +54,27 @@ public sealed partial class OrderNumberIssuer(IGrainFactory grainFactory, ILogge
         }
         catch (Exception exception)
         {
-            LogIssueThrewRetrying(exception, tenantId, orderIds.Length);
+            LogIssueThrewRetrying(exception, tenantId, orders.Length);
             return false;
         }
         if (AutomationErrors.IsRetryable(error))
         {
-            LogIssueFailedRetrying(tenantId, orderIds.Length, error);
+            LogIssueFailedRetrying(tenantId, orders.Length, error);
             return false;
         }
-        if (orderIds.Length == 1)
+        if (orders.Length == 1)
         {
-            LogIssueFailedSkipped(orderIds[0], error);
+            LogIssueFailedSkipped(orders[0].OrderId, error);
             return true;
         }
 
         // One order the generator can never number (such as a corrupt ID) fails the whole call, so the orders are
         // issued one at a time to skip only that one.
-        LogIssueFailedIssuingSeparately(tenantId, orderIds.Length, error);
+        LogIssueFailedIssuingSeparately(tenantId, orders.Length, error);
         var allIssued = true;
-        foreach (var orderId in orderIds)
+        foreach (var order in orders)
         {
-            allIssued &= await IssueTenantAsync(tenantId, [orderId]);
+            allIssued &= await IssueTenantAsync(tenantId, [order]);
         }
         return allIssued;
     }

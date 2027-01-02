@@ -77,6 +77,12 @@ services.AddMultitenantAzureCosmosDBBasedLogConsistencyProvider("Default",
 
 Multi-stream transactions are not supported. A Cosmos DB transactional batch is limited to one partition key, and each grain's stream is its own partition, so events for several grains cannot be saved atomically. A grain on this provider can still use `BindWithStreamTransaction` for its own events, but preparing a participant fails when the transaction is saved. Use the KurrentDB provider for grains that need multi-stream transactions.
 
+## Correlation and causation IDs
+
+Each event item records its business process as `correlationId` and the event it reacts to as `causationId`. [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process) describes how they are set.
+
+To see a whole process, query by `correlationId`. Its events are usually in several streams, and the container is partitioned by stream, so that is a cross-partition query: fine for looking into a problem, costly on a busy path.
+
 ## Telemetry
 
 The provider publishes metrics through `System.Diagnostics.Metrics` and traces through `ActivitySource`, so no OpenTelemetry package is required. Register the names with OpenTelemetry (for example in Aspire service defaults):

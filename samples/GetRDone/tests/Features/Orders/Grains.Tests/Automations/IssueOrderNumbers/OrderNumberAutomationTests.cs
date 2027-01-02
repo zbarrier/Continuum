@@ -1,10 +1,10 @@
+using Continuum.Events;
 using Continuum.Orleans.Tenancy;
 
 using GetRDone.Orders.Abstractions;
 using GetRDone.Orders.Abstractions.OrderNumberGeneratorAggregate;
 using GetRDone.Orders.Automations;
 using GetRDone.Orders.Automations.IssueOrderNumbers;
-using GetRDone.Orders.Grains.Tests.Data;
 using GetRDone.SharedKernel;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -29,10 +29,10 @@ public sealed class OrderNumberAutomationTests(OrdersCluster fixture) : IClassFi
 
         await Issuer.IssueAsync(
         [
-            SubmitOrderTestData.Submitted1(order1),
-            SubmitOrderTestData.Submitted2(order2),
-            SubmitOrderTestData.Submitted3(order3),
-            SubmitOrderTestData.Submitted1(order1)
+            Submitted(order1),
+            Submitted(order2),
+            Submitted(order3),
+            Submitted(order1)
         ]);
 
         Assert.Equal(new Dictionary<string, long> { [order1] = 610_696, [order3] = 610_697 }, await IssuedNumbersAsync(tenant1, order1, order3));
@@ -44,9 +44,9 @@ public sealed class OrderNumberAutomationTests(OrdersCluster fixture) : IClassFi
     {
         var tenant = NewTenantId();
         var (order1, order2) = (NewOrderId(tenant), NewOrderId(tenant));
-        await Issuer.IssueAsync([SubmitOrderTestData.Submitted1(order1)]);
+        await Issuer.IssueAsync([Submitted(order1)]);
 
-        await Issuer.IssueAsync([SubmitOrderTestData.Submitted1(order1), SubmitOrderTestData.Submitted1(order2)]);
+        await Issuer.IssueAsync([Submitted(order1), Submitted(order2)]);
 
         Assert.Equal(new Dictionary<string, long> { [order1] = 610_696, [order2] = 610_697 }, await IssuedNumbersAsync(tenant, order1, order2));
     }
@@ -59,9 +59,9 @@ public sealed class OrderNumberAutomationTests(OrdersCluster fixture) : IClassFi
 
         await Issuer.IssueAsync(
         [
-            SubmitOrderTestData.Submitted1(order1),
-            SubmitOrderTestData.Submitted1(corruptOrder),
-            SubmitOrderTestData.Submitted1(order2)
+            Submitted(order1),
+            Submitted(corruptOrder),
+            Submitted(order2)
         ]);
 
         Assert.Equal(new Dictionary<string, long> { [order1] = 610_696, [order2] = 610_697 }, await IssuedNumbersAsync(tenant, order1, order2));
@@ -73,11 +73,13 @@ public sealed class OrderNumberAutomationTests(OrdersCluster fixture) : IClassFi
 
     private static string NewOrderId(string tenantId) => TenantKey.Create(tenantId, Guid.NewGuid().ToString());
 
+    private static IssueOrderNumber Submitted(string orderId) => new(orderId, EventCause.NewProcess());
+
     /// <summary>Asks the tenant's generator for the numbers of <paramref name="orderIds"/>, which issues none that weren't issued.</summary>
     private async Task<IReadOnlyDictionary<string, long>> IssuedNumbersAsync(string tenantId, params string[] orderIds)
     {
         AutomationUser.OrderNumberAssigner.SignIn(tenantId);
-        var result = await GrainFactory.GetOrderNumberGeneratorGrain(tenantId).IssueOrderNumbersAsync(orderIds);
+        var result = await GrainFactory.GetOrderNumberGeneratorGrain(tenantId).IssueOrderNumbersAsync([.. orderIds.Select(Submitted)]);
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value.Changes);
         return result.Value.OrderNumbers;

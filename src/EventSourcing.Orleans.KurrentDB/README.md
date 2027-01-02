@@ -79,6 +79,15 @@ Versions are event counts, as in Orleans: version 0 means no events and version 
 
 Each appended event's metadata records the append's transaction ID, the number of events in the append and the event's index within it, so subscribers can regroup events committed together. See `Continuum.EventSourcing.Orleans.KurrentDB.Abstractions`.
 
+## Correlation and causation IDs
+
+Each event's metadata also records its business process as `$correlationId` and the event it reacts to as `$causationId`, the names KurrentDB itself uses. [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process) describes how they are set.
+
+KurrentDB's `$by_correlation_id` system projection links every event of a process into one stream, `$bc-{correlationId}`. It is off by default: run the server with `--run-projections=All`, then enable the projection in the admin UI or start the server with `--start-standard-projections`, which enables all the system projections. It writes a link for every event that has a correlation ID, so it adds to the database's size and write load. Continuum doesn't need it.
+
+`$traceId` and `$spanId` are separate: they identify the trace of the append, not the process.
+
+
 ## Telemetry
 
 The provider publishes metrics through `System.Diagnostics.Metrics` and traces through `ActivitySource`, so no OpenTelemetry package is required. Register the names with OpenTelemetry (for example in Aspire service defaults):

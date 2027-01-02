@@ -45,34 +45,34 @@ public sealed class OrderNumberGeneratorGrain
         _grainCallErrorHandler = ex => GlobalGrainErrorHandler.Default(ex, logger);
     }
 
-    public async Task<Result<IssueOrderNumbersResponse>> IssueOrderNumbersAsync(string[] orderIds)
+    public async Task<Result<IssueOrderNumbersResponse>> IssueOrderNumbersAsync(IssueOrderNumber[] orders)
     {
         return await Result.Success().BindTry(async () =>
         {
             TenantKey.Split(this.GetPrimaryKeyString(), out var tenantId, out _);
-            var requested = (orderIds ?? []).Distinct(StringComparer.Ordinal).ToArray();
+            var requested = (orders ?? []).DistinctBy(order => order.OrderId, StringComparer.Ordinal).ToArray();
 
             return await Result.CombineForValidation(
                     UserId.Create(this.GetCurrentTenantUserId(tenantId), tenantId, nameof(OrderNumberIssued.InitiatedBy)).Deconstruct(out var initiatedBy),
-                    Result.CombineForValidation(requested.Select((orderId, i) => (Result)OrderId.Create(orderId, tenantId, $"OrderIds[{i}]"))))
+                    Result.CombineForValidation(requested.Select((order, i) => (Result)OrderId.Create(order.OrderId, tenantId, $"Orders[{i}].OrderId"))))
                 .Bind(() => _permissions.CanIssueOrderNumbers(initiatedBy!))
                 .BindWithStreamTransaction(this, transaction =>
                 {
                     var lastNumber = Math.Max(State.LastOrderNumber, FirstOrderNumber - 1);
                     var occurredAt = DateTimeOffset.UtcNow;
-                    foreach (var orderId in requested.Where(orderId => !State.OrderNumbers.ContainsKey(orderId)))
+                    foreach (var order in requested.Where(order => !State.OrderNumbers.ContainsKey(order.OrderId)))
                     {
                         transaction.Apply(new OrderNumberIssued
                         {
-                            OrderId = orderId,
+                            OrderId = order.OrderId,
                             OrderNumber = ++lastNumber,
                             InitiatedBy = initiatedBy!,
                             OccurredAt = occurredAt
-                        });
+                        }, order.Cause);
                     }
                 })
                 .Map(response => new IssueOrderNumbersResponse(response.Changes, response.Version,
-                    requested.ToDictionary(orderId => orderId, orderId => State.OrderNumbers[orderId], StringComparer.Ordinal)));
+                    requested.ToDictionary(order => order.OrderId, order => State.OrderNumbers[order.OrderId], StringComparer.Ordinal)));
         }, _grainCallErrorHandler);
     }
 

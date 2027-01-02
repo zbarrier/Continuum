@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 
+using Continuum.Events;
+using Continuum.Orleans.Events;
+
 using Orleans.Serialization;
 
 namespace Continuum.Domain.Orleans;
@@ -18,6 +21,7 @@ public sealed class EventDrivenStateMachineSession<TState, TEventBase, TStatus, 
 {
     private readonly DeepCopier<TState> _deepCopier;
     private readonly List<TEventBase> _uncommittedEvents = new();
+    private readonly List<EventCause?> _causes = new();
     private readonly ReadOnlyCollection<TEventBase> _uncommittedEventsView;
 
     /// <summary>Initializes a new instance of the <see cref="EventDrivenStateMachineSession{TState, TEventBase, TStatus, TCommand}"/> class.</summary>
@@ -37,10 +41,21 @@ public sealed class EventDrivenStateMachineSession<TState, TEventBase, TStatus, 
     /// <inheritdoc/>
     public IReadOnlyList<TEventBase> UncommittedEvents => _uncommittedEventsView;
 
+    /// <summary>Gets each uncommitted event's cause, in the same order as <see cref="UncommittedEvents"/>.</summary>
+    internal IReadOnlyList<EventCause?> Causes => _causes;
+
     /// <inheritdoc/>
     public void Apply<TEvent>(TEvent evt) where TEvent : TEventBase
     {
-        _uncommittedEvents.Add(evt);
+        Record(evt, EventCauseContext.Current);
+        State.When(evt);
+    }
+
+    /// <inheritdoc/>
+    public void Apply<TEvent>(TEvent evt, EventCause cause) where TEvent : TEventBase
+    {
+        ArgumentNullException.ThrowIfNull(cause);
+        Record(evt, cause);
         State.When(evt);
     }
 
@@ -48,10 +63,16 @@ public sealed class EventDrivenStateMachineSession<TState, TEventBase, TStatus, 
     public (TState PreviousState, TState CurrentState) Evolve<TEvent>(TEvent evt)
         where TEvent : TEventBase
     {
-        _uncommittedEvents.Add(evt);
+        Record(evt, EventCauseContext.Current);
         var previousState = CopyState(State);
         State.When(evt);
         return (previousState, State);
+    }
+
+    private void Record(TEventBase evt, EventCause? cause)
+    {
+        _uncommittedEvents.Add(evt);
+        _causes.Add(cause);
     }
 
     private TState CopyState(TState state) =>

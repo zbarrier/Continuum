@@ -52,6 +52,18 @@ public static class Constants
     public const string ImplicitStreamNamespace = ImplicitProviderName + ":" + ImplicitStreamPrefix;
 
     /// <summary>
+    ///     The grain type of the orders in the business process tests. It begins with <see cref="ImplicitStreamPrefix" />
+    ///     so that the implicit subscription provider reads its streams.
+    /// </summary>
+    public const string ProcessOrderStreamPrefix = ImplicitStreamPrefix + "order";
+
+    /// <summary>
+    ///     The grain type that issues order numbers in the business process tests, also read by the implicit subscription
+    ///     provider.
+    /// </summary>
+    public const string ProcessNumberStreamPrefix = ImplicitStreamPrefix + "number";
+
+    /// <summary>
     ///     The provider-qualified namespace the <c>$all</c> provider delivers <see cref="EventSourcedStreamPrefix" /> on.
     /// </summary>
     public static readonly string EventSourcedStreamNamespace = $"{CatchupProviderName}:{EventSourcedStreamPrefix}";

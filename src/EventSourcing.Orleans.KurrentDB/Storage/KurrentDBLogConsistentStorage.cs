@@ -212,7 +212,7 @@ public class KurrentDBLogConsistentStorage : IMultiStreamLogConsistentStorage, I
 
     /// <inheritdoc />
     public async Task<int> AppendAsync<TLogEntry>(string grainTypeName, GrainId grainId, IList<TLogEntry> entries, int expectedVersion, Guid transactionId,
-        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null)
+        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null, IReadOnlyList<EventCause?>? causes = null)
     {
         EnsureInitialized();
         ArgumentNullException.ThrowIfNull(entries);
@@ -220,6 +220,10 @@ public class KurrentDBLogConsistentStorage : IMultiStreamLogConsistentStorage, I
         if (streamTargets is not null && streamTargets.Count != entries.Count)
         {
             throw new ArgumentException("There must be one stream target list per entry.", nameof(streamTargets));
+        }
+        if (causes is not null && causes.Count != entries.Count)
+        {
+            throw new ArgumentException("There must be one cause per entry.", nameof(causes));
         }
         var streamName = GetStreamName(grainId);
         if (entries.Count == 0)
@@ -247,7 +251,7 @@ public class KurrentDBLogConsistentStorage : IMultiStreamLogConsistentStorage, I
             for (var index = 0; index < serializedEntries.Length; index++)
             {
                 serializedEntries[index] = SerializeEvent(entries[index], new TransactionInfo(transactionId, entries.Count, entries.Count, index),
-                    streamTargets: streamTargets?[index]);
+                    streamTargets: streamTargets?[index], cause: causes?[index]);
             }
             var writeResult = await _client.AppendToStreamAsync(streamName, streamState, serializedEntries, null, null, _userCredentials);
             operation.SetEventCount(serializedEntries.Length);
@@ -328,7 +332,7 @@ public class KurrentDBLogConsistentStorage : IMultiStreamLogConsistentStorage, I
             {
                 var index = record.StreamIndex;
                 var transaction = new TransactionInfo(transactionId, records.Count, partitionCounts[index], partitionIndexes[index]++);
-                appendRecords.Add(new AppendRecord(streamNames[index], SerializeEvent(record.Entry, transaction, coordinatorId, record.StreamTargets)));
+                appendRecords.Add(new AppendRecord(streamNames[index], SerializeEvent(record.Entry, transaction, coordinatorId, record.StreamTargets, record.Cause)));
             }
             var checks = new List<ConsistencyCheck>();
             for (var index = 0; index < streams.Count; index++)
@@ -425,13 +429,14 @@ public class KurrentDBLogConsistentStorage : IMultiStreamLogConsistentStorage, I
     /// <param name="transaction">The append this entry belongs to, recorded so a subscriber can regroup the events.</param>
     /// <param name="coordinatorId">The grain coordinating a multi-stream append, recorded for diagnostics only.</param>
     /// <param name="streamTargets">Additional grains whose streams should receive the event, by scope.</param>
+    /// <param name="cause">Why the event was produced.</param>
     /// <typeparam name="TLogEntry"></typeparam>
     /// <returns></returns>
     private EventData SerializeEvent<TLogEntry>(TLogEntry entry, TransactionInfo transaction, string? coordinatorId = null,
-        FormattedStreamTargets? streamTargets = null)
+        FormattedStreamTargets? streamTargets = null, EventCause? cause = null)
     {
         var eventId = Uuid.FromGuid(_eventIdGenerator());
-        var metadata = KurrentDBEventMetadataCodec.Write(null, transaction, coordinatorId, streamTargets?.TransactionScoped, streamTargets?.EventScoped);
+        var metadata = KurrentDBEventMetadataCodec.Write(null, transaction, coordinatorId, streamTargets?.TransactionScoped, streamTargets?.EventScoped, cause);
         var readonlyMetadata = metadata is null ? null : (ReadOnlyMemory<byte>?)metadata;
         var entryTypeName = _typeMapper.GetTypeName(entry!.GetType());
         var entryData = _storageSerializer.Serialize(entry);

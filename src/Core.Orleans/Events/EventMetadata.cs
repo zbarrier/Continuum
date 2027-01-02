@@ -64,6 +64,14 @@ public sealed class EventMetadata : IEventMetadata
     /// <inheritdoc />
     public IReadOnlyList<string> EventScopedStreamTargets => _eventScopedStreamTargets ?? [];
 
+    /// <inheritdoc />
+    [Id(10)]
+    public string? CorrelationId { get; private init; }
+
+    /// <inheritdoc />
+    [Id(11)]
+    public string? CausationId { get; private init; }
+
     /// <summary>
     ///     Creates metadata from the supplied entries, ignoring any whose name is reserved by a transport.
     /// </summary>
@@ -117,10 +125,12 @@ public sealed class EventMetadata : IEventMetadata
     /// <param name="eventScopedStreamTargets">
     ///     The identifiers of the targets that receive only this event. Null or empty entries are skipped.
     /// </param>
+    /// <param name="correlationId">The business process's ID, or <see langword="null" /> when there was none.</param>
+    /// <param name="causationId">The ID of the event this one is a reaction to, or <see langword="null" />.</param>
     /// <exception cref="ArgumentException"><paramref name="transaction"/> does not describe a consistent group.</exception>
     public static EventMetadata Create(IEnumerable<KeyValuePair<string, string?>>? values, string? traceId, string? spanId,
         TransactionInfo? transaction, string? transactionCoordinatorId, IEnumerable<string?>? streamTargets,
-        IEnumerable<string?>? eventScopedStreamTargets = null)
+        IEnumerable<string?>? eventScopedStreamTargets = null, string? correlationId = null, string? causationId = null)
     {
         transaction?.EnsureValid(nameof(transaction));
         var coordinator = transaction is null || string.IsNullOrEmpty(transactionCoordinatorId) ? null : transactionCoordinatorId;
@@ -139,7 +149,8 @@ public sealed class EventMetadata : IEventMetadata
             }
         }
         var hasTracing = traceId is not null || spanId is not null;
-        if (copy.Count == 0 && !hasTracing && transaction is null && targets is null && eventScopedTargets is null)
+        var hasCause = correlationId is not null || causationId is not null;
+        if (copy.Count == 0 && !hasTracing && !hasCause && transaction is null && targets is null && eventScopedTargets is null)
         {
             return Empty;
         }
@@ -148,6 +159,8 @@ public sealed class EventMetadata : IEventMetadata
             TransactionCoordinatorId = coordinator,
             TraceId = traceId,
             SpanId = spanId,
+            CorrelationId = correlationId,
+            CausationId = causationId,
             TransactionId = transaction?.TransactionId,
             TransactionSize = transaction?.TransactionSize,
             TransactionPartitionSize = transaction?.TransactionPartitionSize,

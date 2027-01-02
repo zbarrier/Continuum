@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 
+using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.Orleans.Tenancy;
 
@@ -69,10 +70,10 @@ public sealed class TenantLogConsistentStorage : IMultiStreamLogConsistentStorag
 
     /// <inheritdoc />
     public async Task<int> AppendAsync<TLogEntry>(string grainTypeName, GrainId grainId, IList<TLogEntry> entries, int expectedVersion, Guid transactionId,
-        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null)
+        IReadOnlyList<FormattedStreamTargets?>? streamTargets = null, IReadOnlyList<EventCause?>? causes = null)
     {
         var storage = await GetStorageAsync(grainId).ConfigureAwait(false);
-        return await storage.AppendAsync(grainTypeName, grainId, entries, expectedVersion, transactionId, streamTargets).ConfigureAwait(false);
+        return await storage.AppendAsync(grainTypeName, grainId, entries, expectedVersion, transactionId, streamTargets, causes).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

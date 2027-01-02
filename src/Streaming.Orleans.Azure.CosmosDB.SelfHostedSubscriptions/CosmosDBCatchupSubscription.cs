@@ -308,7 +308,7 @@ public abstract class CosmosDBCatchupSubscription<[DynamicallyAccessedMembers(Dy
             timestamp: timestamp,
             @event: deserializedEvent,
             metadata: EventMetadata.Create(eventItem.Metadata!, eventItem.TraceId, eventItem.SpanId, transaction is { IsValid: true } ? transaction : null,
-                transactionCoordinatorId: null, eventItem.StreamTargets, eventItem.EventScopedStreamTargets));
+                transactionCoordinatorId: null, eventItem.StreamTargets, eventItem.EventScopedStreamTargets, eventItem.CorrelationId, eventItem.CausationId));
 
         return streamEvent;
     }

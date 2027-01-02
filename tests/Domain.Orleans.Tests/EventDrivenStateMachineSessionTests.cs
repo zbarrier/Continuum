@@ -1,3 +1,6 @@
+using Continuum.Events;
+using Continuum.Orleans.Events;
+
 using Stateless;
 
 namespace Continuum.Domain.Orleans.Tests;
@@ -58,6 +61,22 @@ public class EventDrivenStateMachineSessionTests
         var (previous, current) = session.Evolve(new DoorOpened());
         Assert.Equal(DoorStatus.Closed, previous.Status);
         Assert.Equal(DoorStatus.Open, current.Status);
+    }
+
+    [Fact]
+    public void Apply_RecordsTheGivenCauseOrTheCurrentOne()
+    {
+        var current = new EventCause("command", "command-event");
+        var own = new EventCause("process", "event");
+        using var session = Create();
+        using (EventCauseContext.Begin(current))
+        {
+            session.Apply(new DoorOpened());
+            session.Apply(new DoorClosed(), own);
+            session.Evolve(new DoorOpened());
+        }
+        Assert.Equal([current, own, current], session.Causes);
+        Assert.Equal(DoorStatus.Open, session.State.Status);
     }
 
     [Fact]

@@ -22,4 +22,4 @@ dotnet add package Continuum.Domain
 
 ## Stream transactions
 
-A stream transaction applies events to a copy of the state. The owner's state only changes when the transaction is saved, so a failed command never needs to roll back. Hosts provide the API that begins and saves transactions; for Orleans grains, use `BindWithStreamTransaction` from `Continuum.Domain.Orleans`.
+A stream transaction applies events to a copy of the state. The owner's state only changes when the transaction is saved, so a failed command never needs to roll back. `Apply(evt, cause)` records why that one event was produced, for a command that reacts to several events at once; `Apply(evt)` uses the command's own cause. Hosts provide the API that begins and saves transactions; for Orleans grains, use `BindWithStreamTransaction` from `Continuum.Domain.Orleans`.

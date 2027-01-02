@@ -13,11 +13,15 @@ dotnet add package Continuum.Streaming
 | Type | Purpose |
 | --- | --- |
 | `IStreamedEvent<T>` | An event delivered from a stream, with its id, type, stream name, version, cursor, timestamp and metadata. |
-| `IStreamedEventMetadata` | Read-only string metadata attached to a streamed event, with typed accessors for tracing and transaction information. Names starting with `$` are reserved. |
+| `IEventMetadata` | In `Continuum.Core`. Read-only string metadata attached to a streamed event, with typed accessors for tracing, correlation and causation IDs, and transaction information. Names starting with `$` are reserved. |
 | `IStreamedEventCursor` | Where an event was delivered from: topic, partition and sequence position. |
 | `ICheckpointStore<TStreamPosition>` | Loads and stores the last processed position of a subscription. |
 | `CheckpointKey` | Identifies a checkpoint by source connection, subscription and partition. |
 | `IStreamSubscription` | A named subscription. |
+
+## Link a reaction to its event
+
+`streamedEvent.ToCause()` returns the `EventCause` to record on events produced in reaction to a streamed event: the same correlation ID, with the event's own ID as the causation ID. See [Following a business process](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans/README.md#following-a-business-process).
 
 ## Register a stream name parser
 

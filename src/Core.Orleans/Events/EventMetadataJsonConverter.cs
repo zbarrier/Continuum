@@ -10,7 +10,7 @@ namespace Continuum.Orleans.Events;
 /// <remarks>
 ///     <see cref="EventMetadata" /> is a read-only dictionary with a private constructor, so it cannot be rebuilt by
 ///     the default object converter. Rebuilding goes through
-///     <see cref="EventMetadata.Create(IEnumerable{KeyValuePair{string, string}}, string, string, TransactionInfo?)" />
+///     <see cref="EventMetadata.Create(IEnumerable{KeyValuePair{string, string}}, string, string, TransactionInfo?, string, IEnumerable{string}, IEnumerable{string}, string, string)" />
 ///     so the same filtering rules apply as for every other source.
 /// </remarks>
 public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
@@ -18,6 +18,8 @@ public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
     private const string ValuesName = "values";
     private const string TraceIdName = "traceId";
     private const string SpanIdName = "spanId";
+    private const string CorrelationIdName = "correlationId";
+    private const string CausationIdName = "causationId";
     private const string TransactionIdName = "transactionId";
     private const string TransactionSizeName = "transactionSize";
     private const string TransactionPartitionSizeName = "transactionPartitionSize";
@@ -54,6 +56,8 @@ public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
         var values = new List<KeyValuePair<string, string?>>();
         string? traceId = null;
         string? spanId = null;
+        string? correlationId = null;
+        string? causationId = null;
         Guid? transactionId = null;
         int? transactionSize = null;
         int? transactionPartitionSize = null;
@@ -76,6 +80,12 @@ public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
                     break;
                 case SpanIdName:
                     spanId = reader.GetString();
+                    break;
+                case CorrelationIdName:
+                    correlationId = reader.GetString();
+                    break;
+                case CausationIdName:
+                    causationId = reader.GetString();
                     break;
                 case TransactionIdName:
                     transactionId = reader.TokenType == JsonTokenType.Null ? null : reader.GetGuid();
@@ -123,7 +133,8 @@ public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
                 $"Event metadata has an incomplete transaction; {TransactionIdName}, {TransactionSizeName}, {TransactionPartitionSizeName} and {TransactionPartitionIndexName} must all be present or all be absent.");
         }
 
-        return EventMetadata.Create(values, traceId, spanId, transaction, transactionCoordinatorId, streamTargets, eventScopedStreamTargets);
+        return EventMetadata.Create(values, traceId, spanId, transaction, transactionCoordinatorId, streamTargets, eventScopedStreamTargets,
+            correlationId, causationId);
     }
 
     /// <summary>
@@ -150,6 +161,14 @@ public sealed class EventMetadataJsonConverter : JsonConverter<EventMetadata>
         if (metadata.SpanId is { } spanId)
         {
             writer.WriteString(SpanIdName, spanId);
+        }
+        if (metadata.CorrelationId is { } correlationId)
+        {
+            writer.WriteString(CorrelationIdName, correlationId);
+        }
+        if (metadata.CausationId is { } causationId)
+        {
+            writer.WriteString(CausationIdName, causationId);
         }
         if (metadata.TransactionId is { } transactionId)
         {

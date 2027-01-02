@@ -43,7 +43,7 @@ A category can't contain `-`, `|` or `:`.
 
 ## Event metadata
 
-`KurrentDBEventMetadataCodec` reads and writes the metadata Continuum stores with each event as JSON. Use it when your own code reads or appends events next to Continuum's. The names it uses for transactions are described under [transaction metadata](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans.KurrentDB/README.md#transaction-metadata).
+`KurrentDBEventMetadataCodec` reads and writes the metadata Continuum stores with each event as JSON. Use it when your own code reads or appends events next to Continuum's. The names it uses for transactions are described under [transaction metadata](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans.KurrentDB/README.md#transaction-metadata), and those for business processes under [correlation and causation IDs](https://github.com/zbarrier/Continuum/blob/main/src/EventSourcing.Orleans.KurrentDB/README.md#correlation-and-causation-ids).
 
 ## Native AOT
 

@@ -60,6 +60,10 @@ internal sealed class MultiStreamTransactionScope : IAsyncDisposable
         {
             throw new InvalidOperationException("The participant returned stream targets that do not match its events.");
         }
+        if (prepared.Causes is { } causes && causes.Count != prepared.Events.Count)
+        {
+            throw new InvalidOperationException("The participant returned causes that do not match its events.");
+        }
         if (!_participantIndexes.TryGetValue(prepared.GrainId, out var index))
         {
             index = _participants.Count;
@@ -68,7 +72,7 @@ internal sealed class MultiStreamTransactionScope : IAsyncDisposable
         }
         for (var i = 0; i < prepared.Events.Count; i++)
         {
-            _records.Add(new TransactionRecord(index, prepared.Events[i], prepared.StreamTargets?[i]));
+            _records.Add(new TransactionRecord(index, prepared.Events[i], prepared.StreamTargets?[i], prepared.Causes?[i]));
         }
         return result;
     }

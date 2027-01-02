@@ -2,6 +2,7 @@ using System.Reflection;
 
 using Continuum.CSharpFunctionalExtensions;
 using Continuum.Errors;
+using Continuum.Events;
 using Continuum.Orleans.Events;
 using Continuum.Orleans.Transactions;
 using Continuum.TypeMapping;
@@ -73,7 +74,7 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
     /// <summary>The type mapper used to name events.</summary>
     protected readonly ITypeMapper _typeMapper;
 
-    private readonly TransactionParticipation<IStreamTransaction<TState, TEventBase>> _transactions;
+    private readonly TransactionParticipation<EventDrivenSession<TState, TEventBase>> _transactions;
     private readonly TransactionCoordination _coordination = new();
     private Func<ConfirmedHistory<TState, TEventBase>>? _confirmedHistorySource;
 
@@ -83,6 +84,9 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
 
     /// <inheritdoc/>
     TransactionSubmission? ITransactionSubmissionSource.PendingTransaction => _coordination.PendingTransaction;
+
+    /// <inheritdoc/>
+    EventCause? ITransactionSubmissionSource.TakeNextEventCause() => _coordination.TakeNextEventCause();
 
     /// <inheritdoc/>
     IReadOnlyList<StreamTarget> IStreamTargetSource.GetStreamTargets(object @event) => GetStreamTargets(@event);
@@ -119,8 +123,8 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
         _deepCopier = serviceProvider.GetRequiredService<DeepCopier<TState>>(); //deepCopier;
         _typeMapper = serviceProvider.GetRequiredKeyedService<ITypeMapper>(typeMapperKey); //typeMapper;
         Logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(GetType());
-        _transactions = new TransactionParticipation<IStreamTransaction<TState, TEventBase>>(
-            this, CreateParticipantTransaction, transaction => transaction.UncommittedEvents, () => Version, RefreshNow,
+        _transactions = new TransactionParticipation<EventDrivenSession<TState, TEventBase>>(
+            this, CreateParticipantTransaction, transaction => transaction.UncommittedEvents, transaction => transaction.Causes, () => Version, RefreshNow,
             evt => StreamTargets.Format(this.GetGrainId(), GetStreamTargets(evt)));
     }
 
@@ -187,8 +191,7 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
         return new ConfirmedHistory<TState, TEventBase>(null, fromVersion, await RetrieveConfirmedEvents(fromVersion, Version));
     }
 
-    private IStreamTransaction<TState, TEventBase> CreateParticipantTransaction()
-        => new EventDrivenSession<TState, TEventBase>(_deepCopier, State);
+    private EventDrivenSession<TState, TEventBase> CreateParticipantTransaction() => new(_deepCopier, State);
 
     /// <summary>
     ///     Begins a stream transaction over a copy of the grain's state. Events applied through it go to the grain's own
@@ -199,7 +202,12 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
     /// <param name="timeout">How long the transaction may take when participants are prepared; defaults to 30 seconds.</param>
     /// <returns>The transaction.</returns>
     protected internal ICoordinatingStreamTransaction<TState, TEventBase> BeginStreamTransaction(TimeSpan? timeout = null)
-        => new CoordinatingStreamTransaction<TState, TEventBase>(this, CreateParticipantTransaction(), _coordination, timeout);
+    {
+        // A command already has a process; this is for work outside one. This method must not become
+        // async, or the process would not reach the caller.
+        EventCauseContext.EnsureStarted();
+        return new CoordinatingStreamTransaction<TState, TEventBase>(this, CreateParticipantTransaction(), _coordination, timeout);
+    }
 
     /// <summary>
     ///     Saves the transaction's events. When participants were prepared, their events are saved together with the
@@ -216,7 +224,7 @@ public abstract class EventDrivenGrain<TState, TEventBase> : JournaledGrain<TSta
             throw new ArgumentException("The transaction was not begun by this grain.", nameof(transaction));
         }
 
-        var result = await _coordination.SaveAsync(coordinating.Scope, transaction.UncommittedEvents, RaiseConditionalEvents);
+        var result = await _coordination.SaveAsync(coordinating.Scope, transaction.UncommittedEvents, coordinating.Causes, RaiseConditionalEvents);
         if (result.IsFailure)
         {
             return Result.Failure<IStreamTransactionResponse>(result.Error);
